@@ -57,6 +57,9 @@ DE = {
     "Toggle (tap to start, tap to stop)": "Umschalten (tippen für Start, tippen für Stopp)",
     "Mode:": "Modus:",
     "Hotkey:": "Hotkey:",
+    "Microphone:": "Mikrofon:",
+    "System default": "Systemstandard",
+    "{name} (not connected)": "{name} (nicht angeschlossen)",
     "Model:": "Modell:",
     "Local model:": "Lokales Modell:",
     "sherpa-onnx CPU thread count. 4 = best latency/resource balance on\n"

@@ -76,6 +76,7 @@ In **Settings** you can change:
 - **Provider** — Groq, OpenAI, or Local (Parakeet DE)
 - **Mode** — push-to-talk (hold) or toggle (tap to start / tap to stop)
 - **Hotkey** — F1–F12, modifier keys (Ctrl / Alt / Shift / Super), or one of the Logitech-style mouse side buttons (`MOUSE BACK`, `MOUSE FORWARD`, `MOUSE SIDE`, `MOUSE EXTRA`, `MOUSE TASK`). On Linux the mouse buttons need the evdev backend (i.e. `input`-group setup complete). On Windows the two thumb buttons arrive as `MOUSE BACK` / `MOUSE FORWARD` (`MOUSE SIDE` / `MOUSE EXTRA` are the same two buttons under their Linux names); `MOUSE TASK` is Linux-only. Avoid the Super / Windows key on Windows: releasing it opens the Start menu.
+- **Microphone** — *System default* or a chosen input. On Linux the list comes from PipeWire (`wpctl`) and the stream is pointed at the chosen source via `PIPEWIRE_NODE`; if that microphone is unplugged, the default is used until it is back. On Windows and macOS the list shows the PortAudio inputs of the default host API
 - **Model** — provider-specific list (cloud only)
 - **CPU threads** (Local only) — sherpa-onnx worker threads. 4 is the sweet spot on typical CPUs; more brings little benefit and starves the rest of the system.
 - **Min hold to send** — recordings shorter than this duration are discarded. The default is 2.0 s, so a short press of Ctrl / Alt / Shift does not produce text. Set it to 0 to keep every recording.
@@ -187,6 +188,7 @@ The CLI variant only works on X11 for the reasons described above. Use `gui.py` 
   "openai_api_key": "sk-...",
   "mode": "ptt",
   "key": "f9",
+  "input_device": "",
   "model": "whisper-large-v3-turbo",
   "threshold": 2.0,
   "local_stt_num_threads": 4,
@@ -211,6 +213,8 @@ The CLI variant only works on X11 for the reasons described above. Use `gui.py` 
 `polish_model` is one of `gemma4-e2b-q4`, `gemma4-e2b-q8`, `gemma4-e4b-q4`, `gemma4-e4b-q8`; `polish_device` one of `auto`, `cuda`, `vulkan`, `cpu`. `polish_profiles: null` and an empty `polish_default_instructions` use the built-in examples.
 
 For `provider`, valid values are `"groq"`, `"openai"`, or `"parakeet_local"`.
+
+`input_device` is empty for the system default; on Linux it holds a PipeWire node name (`wpctl status -n` lists them), elsewhere a PortAudio device name.
 
 ## License
 

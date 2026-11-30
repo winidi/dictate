@@ -196,6 +196,18 @@ class SettingsDialog(QDialog):
         self.key_box.setCurrentIndex(max(i, 0))
         self.form.addRow(tr("Hotkey:"), self.key_box)
 
+        self.mic_box = QComboBox()
+        self.mic_box.addItem(tr("System default"), "")
+        for label, dev in core.list_inputs():
+            self.mic_box.addItem(label, dev)
+        mic = self.cfg.get("input_device", "")
+        i = self.mic_box.findData(mic)
+        if i < 0:  # chosen earlier, not plugged in now: keep it, the default is used meanwhile
+            self.mic_box.addItem(tr("{name} (not connected)", name=mic), mic)
+            i = self.mic_box.count() - 1
+        self.mic_box.setCurrentIndex(i)
+        self.form.addRow(tr("Microphone:"), self.mic_box)
+
         self.model_box = QComboBox()
         self.form.addRow(tr("Model:"), self.model_box)
 
@@ -714,6 +726,7 @@ class SettingsDialog(QDialog):
             "openai_api_key":        self._keys.get("openai", ""),
             "mode":                  self.mode_box.currentData(),
             "key":                   self.key_box.currentData(),
+            "input_device":          self.mic_box.currentData(),
             "model":                 self.model_box.currentData(),
             "threshold":             float(self.threshold_box.value()),
             "local_stt_num_threads": int(self.local_threads_box.value()),
@@ -1185,7 +1198,7 @@ class MainWindow(QMainWindow):
             self.set_status("error", tr("No API key — open Settings"))
             return False
         try:
-            self.recorder.start()
+            self.recorder.start(self.cfg.get("input_device", ""))
         except Exception as e:
             core.log.exception("could not open the microphone")
             self.on_error(tr("Microphone: {err}", err=e))

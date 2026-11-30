@@ -4,6 +4,7 @@ import json
 import logging
 import logging.handlers
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -152,6 +153,7 @@ DEFAULT_CONFIG = {
     "threshold":             2.0,   # seconds; a shorter hold is discarded
     "local_stt_num_threads": 4,    # sherpa-onnx CPU thread count for parakeet_local
     "ui_language":           "auto",   # auto (system) | en | de
+    "input_device":          "",       # microphone; "" = system default (Linux: PipeWire node name, else device name)
     "yorik_url":             "http://127.0.0.1:8000",  # Yorik base URL (provider "yorik")
     "yorik_token":           "",   # personal API token from Yorik Settings → API tokens
     # Optional polishing of the transcript through a local Gemma 4 model
@@ -301,6 +303,54 @@ def type_text(text, app=""):
             continue
 
 
+def _wpctl_sources(names):
+    """{id: text} of the audio sources `wpctl status` lists (names=True: node names)."""
+    r = subprocess.run(["wpctl", "status"] + (["-n"] if names else []),
+                       capture_output=True, text=True, timeout=3)
+    out, section, in_audio = {}, False, False
+    for line in r.stdout.splitlines():
+        if line.strip() and not line[0].isspace() and not line.startswith(("│", "├", "└")):
+            in_audio = line.strip().startswith("Audio")
+            section = False
+            continue
+        bare = line.strip("│├└─ \t")
+        if bare.endswith(":"):
+            section = in_audio and bare == "Sources:"
+            continue
+        m = re.match(r"\*?\s*(\d+)\.\s+(.+?)\s*(\[vol:.*\])?$", bare)
+        if section and m:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def list_inputs():
+    """Microphones to choose from: [(label, input_device value)]. The system default
+    ("") is not in the list. Linux asks PipeWire (wpctl), elsewhere PortAudio."""
+    try:
+        if IS_LINUX:
+            labels, names = _wpctl_sources(False), _wpctl_sources(True)
+            return [(labels[i], names[i]) for i in labels if i in names]
+        api = sd.default.hostapi
+        return [(d["name"], d["name"]) for d in sd.query_devices()
+                if d["max_input_channels"] > 0 and d["hostapi"] == api]
+    except Exception:
+        log.exception("could not list the microphones")
+        return []
+
+
+def _input_target(device):
+    """Point the next input stream at `device`; returns the sounddevice `device` argument.
+    Linux goes through PipeWire's ALSA plugin, which reads PIPEWIRE_NODE when the stream
+    opens and falls back to the default source if that node is gone (headset unplugged)."""
+    if IS_LINUX:
+        if device:
+            os.environ["PIPEWIRE_NODE"] = device
+        else:
+            os.environ.pop("PIPEWIRE_NODE", None)
+        return None
+    return device or None
+
+
 class Recorder:
     """Each recording is a "take" (stream + its frames). detach() hands the
     current take to the caller without touching PipeWire, so a new start()
@@ -315,7 +365,7 @@ class Recorder:
     def recording(self):
         return self._take is not None
 
-    def start(self):
+    def start(self, device=""):
         with self.lock:
             if self._take is not None:
                 return
@@ -325,6 +375,7 @@ class Recorder:
                 frames.append(indata.copy())
 
             stream = sd.InputStream(
+                device=_input_target(device),
                 samplerate=SAMPLE_RATE,
                 channels=CHANNELS,
                 dtype="int16",
