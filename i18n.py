@@ -73,6 +73,12 @@ DE = {
         "senden. Empfohlen ~2,0 s bei Strg/Alt/Umschalt als Hotkey, damit kurze\n"
         "Tastendrücke und Tastenkombinationen nichts auslösen.",
     "Min hold to send:": "Mindestens halten:",
+    "Tone when the microphone is ready and when recording stops":
+        "Ton, sobald das Mikrofon bereit ist, und beim Stopp",
+    "A microphone that was idle can take up to half a second to deliver sound.\n"
+    "The start tone comes once it does: speak after the tone and nothing is lost.":
+        "Ein Mikrofon, das geruht hat, liefert bis zu einer halben Sekunde lang keinen Ton.\n"
+        "Der Startton kommt, sobald es das tut: nach dem Ton sprechen, dann geht nichts verloren.",
     "Test API key": "API-Key testen",
     "Transcription": "Erkennung",
     "Written text": "Schrifttext",

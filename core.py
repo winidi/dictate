@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import wave
 from pathlib import Path
 
@@ -152,6 +153,7 @@ DEFAULT_CONFIG = {
     "threshold":             2.0,   # seconds; a shorter hold is discarded
     "local_stt_num_threads": 4,    # sherpa-onnx CPU thread count for parakeet_local
     "ui_language":           "auto",   # auto (system) | en | de
+    "sounds":                True,     # tone once the microphone delivers sound, and at the stop
     "yorik_url":             "http://127.0.0.1:8000",  # Yorik base URL (provider "yorik")
     "yorik_token":           "",   # personal API token from Yorik Settings → API tokens
     # Optional polishing of the transcript through a local Gemma 4 model
@@ -309,7 +311,14 @@ class Recorder:
 
     def __init__(self):
         self._take = None
+        self._ready_after = None
         self.lock = threading.Lock()
+
+    def ready_after(self):
+        """Seconds from start() until the input delivered real sound, or None while it is still
+        waking up. A suspended input (PipeWire after a pause) gives silence or a full-scale
+        block for the first 0.3-0.6 s; words spoken then are lost."""
+        return self._ready_after
 
     @property
     def recording(self):
@@ -320,9 +329,15 @@ class Recorder:
             if self._take is not None:
                 return
             frames = []
+            started = time.monotonic()
+            self._ready_after = None
 
             def callback(indata, n, time_info, status):
                 frames.append(indata.copy())
+                if self._ready_after is None:
+                    peaks = np.abs(indata.astype(np.int32))
+                    if peaks.max() > 0 and (peaks >= 32000).mean() < 0.5:
+                        self._ready_after = time.monotonic() - started
 
             stream = sd.InputStream(
                 samplerate=SAMPLE_RATE,
@@ -358,6 +373,30 @@ class Recorder:
 
     def stop(self):
         return self.finish(self.detach())
+
+
+TONE_RATE = 48000
+TONES = {"start": (660, 880), "stop": (880, 660)}  # rising: speak now, falling: done
+
+
+def _tone(freqs, each_s=0.07, volume=0.18):
+    """Short soft beep: one sine per frequency, each faded in and out (no clicks)."""
+    parts = []
+    for f in freqs:
+        t = np.arange(int(TONE_RATE * each_s)) / TONE_RATE
+        fade = np.minimum(1.0, np.minimum(t, t[::-1]) / 0.012)
+        parts.append(np.sin(2 * np.pi * f * t) * fade * volume)
+    return np.concatenate(parts).astype(np.float32)
+
+
+def play_tone(kind):
+    """Play the start or stop tone without blocking the caller (opening the output can take a moment)."""
+    def run():
+        try:
+            sd.play(_tone(TONES[kind]), TONE_RATE)
+        except Exception:
+            log.exception("could not play the %s tone", kind)
+    threading.Thread(target=run, daemon=True).start()
 
 
 def to_wav_bytes(audio):

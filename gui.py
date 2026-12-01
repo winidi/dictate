@@ -230,6 +230,14 @@ class SettingsDialog(QDialog):
         ))
         self.form.addRow(tr("Min hold to send:"), self.threshold_box)
 
+        self.sounds_box = QCheckBox(tr("Tone when the microphone is ready and when recording stops"))
+        self.sounds_box.setChecked(bool(self.cfg.get("sounds", True)))
+        self.sounds_box.setToolTip(tr(
+            "A microphone that was idle can take up to half a second to deliver sound.\n"
+            "The start tone comes once it does: speak after the tone and nothing is lost."
+        ))
+        self.form.addRow("", self.sounds_box)
+
         self.test_btn = QPushButton(tr("Test API key"))
         self.test_btn.clicked.connect(self.on_test)
         self.form.addRow("", self.test_btn)
@@ -716,6 +724,7 @@ class SettingsDialog(QDialog):
             "key":                   self.key_box.currentData(),
             "model":                 self.model_box.currentData(),
             "threshold":             float(self.threshold_box.value()),
+            "sounds":                self.sounds_box.isChecked(),
             "local_stt_num_threads": int(self.local_threads_box.value()),
             "yorik_url":             self.yorik_url_edit.text().strip() or core.DEFAULT_CONFIG["yorik_url"],
             "yorik_token":           self._keys.get("yorik", ""),
@@ -827,6 +836,9 @@ STATUS_STYLES = {
 }
 
 
+TONE_HOLD_S = 0.25  # start tone not before this, so hotkey shortcuts stay silent
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -852,6 +864,11 @@ class MainWindow(QMainWindow):
         self._pie_timer = QTimer(self)
         self._pie_timer.setInterval(33)
         self._pie_timer.timeout.connect(self._pie_tick)
+        # Start tone: wait until the microphone really delivers sound.
+        self._ready_timer = QTimer(self)
+        self._ready_timer.setInterval(30)
+        self._ready_timer.timeout.connect(self._ready_tick)
+        self._ready_since = 0.0
         self.key_held = False
         self.combo = False
         self.recording_active = False
@@ -1191,13 +1208,31 @@ class MainWindow(QMainWindow):
             self.on_error(tr("Microphone: {err}", err=e))
             return False
         self.set_status("recording", tr("Recording..."))
+        if self.cfg.get("sounds", True):
+            self._ready_since = time.monotonic()
+            self._ready_timer.start()
         return True
+
+    def _ready_tick(self):
+        if not self.recorder.recording:  # stopped, discarded or cancelled before the mic woke up
+            self._ready_timer.stop()
+            return
+        ready = self.recorder.ready_after()
+        # A warm microphone is ready within ~50 ms; holding back the tone for TONE_HOLD_S keeps
+        # hotkey shortcuts (Ctrl+C with Ctrl as the hotkey) silent, they cancel before that.
+        if ready is None or time.monotonic() - self._ready_since < TONE_HOLD_S:
+            return
+        self._ready_timer.stop()
+        core.log.info("microphone delivered sound %.2fs after the start", ready)
+        core.play_tone("start")
 
     def stop_and_transcribe(self, mode=None):
         # recorder.stop() can block for hundreds of ms on PipeWire close,
         # which freezes the GUI ("main on_release doesn't return"). Move the
         # whole pipeline (stop + transcribe) onto a worker thread and update
         # status immediately from the main thread instead.
+        if self.cfg.get("sounds", True):
+            core.play_tone("stop")
         self.set_status("transcribing", tr("Transcribing..."))
         # Detach here, on the GUI thread: the take now belongs to the worker,
         # so pressing the hotkey again right away starts a fresh recording

@@ -79,6 +79,7 @@ In **Settings** you can change:
 - **Model** — provider-specific list (cloud only)
 - **CPU threads** (Local only) — sherpa-onnx worker threads. 4 is the sweet spot on typical CPUs; more brings little benefit and starves the rest of the system.
 - **Min hold to send** — recordings shorter than this duration are discarded. The default is 2.0 s, so a short press of Ctrl / Alt / Shift does not produce text. Set it to 0 to keep every recording.
+- **Tone when the microphone is ready and when recording stops** — on by default. An idle microphone can deliver no sound for 0.3–0.6 s after the start (PipeWire resumes a suspended input, some inputs give a full-scale block first), and words spoken then are lost. The start tone comes once real sound arrives; a falling tone marks the stop. `sounds` in the config
 
 ## Local (offline) transcription
 
