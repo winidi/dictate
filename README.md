@@ -30,7 +30,7 @@ Brepper is an open-source alternative to cloud dictation apps like Wispr Flow. Y
 | **Windows 10 / 11** | [`Dictate-Setup-<version>.exe`](https://github.com/winidi/brepper/releases/latest) | Installs for your user, no admin rights |
 | **Ubuntu, Debian, Mint** (22.04 / 12 / 21 or newer) | [`dictate_<version>_amd64.deb`](https://github.com/winidi/brepper/releases/latest) | Best on an X11 session, see [Requirements](#requirements) |
 | **Other Linux** | [`Dictate-<version>-x86_64.AppImage`](https://github.com/winidi/brepper/releases/latest) | `chmod +x` and start it |
-| **Android** | in testing | Dictates through your own PC, see [below](#your-phone-dictates-through-your-pc) |
+| **Android** | [Google Play](https://play.google.com/store/apps/details?id=com.brepper.dictate) | Dictates through your own PC, see [below](#your-phone-dictates-through-your-pc) |
 | **macOS** | coming soon | |
 
 The speech model (about 650 MB) downloads on first start; after that Brepper works without a network. The Windows installer is not signed yet, so Windows may say *"Windows protected your PC"*: click *More info → Run anyway*.
@@ -76,7 +76,7 @@ Click a slice and the circle folds into a small pill, so you can click through w
 
 ## Your phone dictates through your PC
 
-The Android app sends your voice to **your own PC**, which recognizes it and sends the text back. Your phone carries no model and no cloud account.
+The [Android app](https://play.google.com/store/apps/details?id=com.brepper.dictate) sends your voice to **your own PC**, which recognizes it and sends the text back. Your phone carries no model and no cloud account.
 
 Pairing is one QR code. The connection is end-to-end encrypted (WireGuard) and goes directly from phone to PC wherever it can, also over mobile data. The small service that introduces the two devices cannot read what you say. You can also use your own Tailscale or Headscale network. Your phone can ask your agents on the PC too.
 
