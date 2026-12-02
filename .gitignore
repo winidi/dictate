@@ -7,3 +7,11 @@ __pycache__/
 venv/
 .DS_Store
 dictate.ico
+# Installer builds (packaging/)
+.build-venv/
+.tools/
+packaging/build/
+packaging/dist/
+# The dictate-net helper binaries are built from the dictatenet module, not kept in git.
+bin/
+/dictatenet/build/

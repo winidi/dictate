@@ -1,0 +1,23 @@
+# For a server that already runs Caddy for other sites (netcup, 2026-11-09):
+# append this block to /etc/caddy/Caddyfile instead of using
+# docker-compose.vps.yml. Headscale and dictate-register stay on loopback
+# (base docker-compose.yml), STUN is public (.env: STUN_BIND=0.0.0.0, ufw
+# allow 3478/udp), TRUSTED_PROXY=172.16.0.0/12 (host Caddy reaches the
+# containers through the Docker bridge gateway).
+net.example.eu {
+	handle /api/* {
+		respond 404
+	}
+	handle /swagger* {
+		respond 404
+	}
+	handle /metrics* {
+		respond 404
+	}
+	handle /v1/* {
+		reverse_proxy 127.0.0.1:18090
+	}
+	handle {
+		reverse_proxy 127.0.0.1:18080
+	}
+}

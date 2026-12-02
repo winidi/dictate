@@ -135,7 +135,7 @@ def main():
     )
     p.add_argument(
         "--key",
-        default="f9",
+        default="ctrl",
         help=f"hotkey. choices: {', '.join(KEY_MAP)}",
     )
     args = p.parse_args()

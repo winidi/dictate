@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brepper Dictate without Tailscale – your own server with Headscale</title>
+<meta name="description" content="Brepper Dictate also works without a Tailscale account: how to connect phone and PC through your own Headscale server.">
+<link rel="canonical" href="https://brepper.com/en/dictate/own-server/">
+<link rel="alternate" hreflang="de" href="https://brepper.com/dictate/own-server/">
+<link rel="alternate" hreflang="en" href="https://brepper.com/en/dictate/own-server/">
+<link rel="alternate" hreflang="x-default" href="https://brepper.com/en/dictate/own-server/">
+<meta name="theme-color" content="#10131c">
+<link rel="stylesheet" href="/style.css?v=5">
+</head>
+<body class="wide">
+<header class="top">
+  <a class="brand" href="/en/">Brepper Dictate</a>
+  <a href="/en/dictate/setup/">Set up</a>
+  <a href="/download/">Download</a>
+  <a href="/dictate/privacy/#en">Privacy</a>
+  <a class="lang" href="/dictate/own-server/" hreflang="de" lang="de">Deutsch</a>
+</header>
+<main>
+  <h1>Your own server instead of Tailscale</h1>
+  <p class="lead">Dictate needs a private network that connects phone and PC. The easiest way is a free Tailscale account. It is not required: with Headscale you run that network on a server that belongs to you.</p>
+
+  <section class="card needs">
+    <h3>Who is this for?</h3>
+    <p>For everyone who does not want an account with a service. You should have used a server on the command line before. If you would rather not, take the easy way with a Tailscale account: <a href="/en/dictate/setup/">set up Dictate in three steps</a>.</p>
+    <p class="small">Headscale is free software. It does the same job as Tailscale's service: it introduces your devices to each other. Your recordings then travel encrypted from phone to PC.</p>
+  </section>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>A small rented server (VPS) with Ubuntu or Debian. 1 to 2 GB of memory are enough, about 3 to 5 € a month.</li>
+    <li>A name for the server, for example <code>net.your-domain.com</code>, that points at its address. Without a name there is no HTTPS, and without HTTPS the devices do not connect.</li>
+    <li>Dictate on the PC and Brepper Dictate on the phone.</li>
+    <li>About an hour.</li>
+  </ul>
+
+  <h2>Step 1: install Headscale</h2>
+  <p>Install Headscale following the official guide: <a href="https://headscale.net/stable/setup/install/official/" rel="noopener">headscale.net</a>. In the config file set <code>server_url</code> to your name with <code>https://</code> and let Headscale fetch the certificate (Let’s Encrypt).</p>
+  <p>Check it in the browser: <code>https://your-name/health</code> must answer.</p>
+
+  <h2>Step 2: create a user and two keys</h2>
+  <p>On the server:</p>
+<pre><code>sudo headscale users create me
+sudo headscale preauthkeys create --user me --expiration 1h
+sudo headscale preauthkeys create --user me --reusable --expiration 168h</code></pre>
+  <p>The first key is for the PC, the second for the phone. The second is valid for seven days and for several phones.</p>
+  <p class="small">Depending on the Headscale version, <code>--user</code> wants the name or the number from <code>headscale users list</code>.</p>
+
+  <h2>Step 3: connect the PC</h2>
+  <ol>
+    <li>Open Dictate on the PC and click “Connect phone”.</li>
+    <li>Choose “Built-in” at the top and “Own server” below.</li>
+    <li>Enter your server's address (<code>https://your-name</code>), the key for the PC and the key for the phone.</li>
+    <li>Click “Connect”. When all three steps are green, a QR code appears.</li>
+  </ol>
+
+  <h2>Step 4: connect the phone</h2>
+  <p>Open Brepper Dictate, tap “Scan code” and point the camera at the QR code. The phone joins your network by itself with the key in the code. You do not need the Tailscale app.</p>
+
+  <h2>Good to know</h2>
+  <details><summary>Another phone after more than seven days</summary><p>The key for the phone has expired by then. Create a new one on the server and enter it on the PC under “Connect phone”.</p></details>
+  <details><summary>What does my server see?</summary><p>Which of your devices are in the network and when they were online. It does not see recordings or texts. When phone and PC cannot reach each other directly, it relays the encrypted data without being able to read it.</p></details>
+  <details><summary>Does my PC still have to be on?</summary><p>Yes. The server only connects. Your speech is recognised on your PC.</p></details>
+  <details><summary>This is too much for me</summary><p>We set the server up for you on request: <a href="mailto:hello@brepper.com">hello@brepper.com</a></p></details>
+</main>
+<footer>
+  <span>© 2026 Remindily GmbH</span>
+  <a href="/dictate/privacy/">Datenschutz / Privacy</a>
+  <a href="/impressum/">Impressum</a>
+  <a href="mailto:hello@brepper.com">hello@brepper.com</a>
+</footer>
+</body>
+</html>

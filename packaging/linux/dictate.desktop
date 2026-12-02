@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Brepper Dictate
+GenericName=Voice dictation
+GenericName[de]=Sprachdiktat
+Comment=Speak while holding a key, the text appears at the cursor
+Comment[de]=Taste halten, sprechen, der Text erscheint an der Schreibmarke
+Exec=dictate
+Icon=dictate
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=dictation;speech;voice;transcription;Diktat;Sprache;Spracherkennung;
+StartupNotify=false
+StartupWMClass=dictate

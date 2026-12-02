@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Dictate</vendor>
+  <vendor_url>https://github.com/winidi/dictate</vendor_url>
+  <action id="com.github.winidi.dictate.input-group">
+    <description>Allow Dictate to read the keyboard hotkey</description>
+    <description xml:lang="de">Dictate das Lesen der Diktiertaste erlauben</description>
+    <message>Dictate needs read access to the input devices (group "input") to notice its hotkey on Wayland.</message>
+    <message xml:lang="de">Dictate braucht Lesezugriff auf die Eingabegeräte (Gruppe „input“), damit es die Diktiertaste unter Wayland bemerkt.</message>
+    <icon_name>dictate</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dictate/dictate-input-group</annotate>
+  </action>
+  <!-- The helper installs only a dictate .deb signed with the Dictate update
+       key (see docs/updates.md), so the active local user needs no password. -->
+  <action id="com.github.winidi.dictate.update">
+    <description>Install a Dictate update</description>
+    <description xml:lang="de">Ein Dictate-Update installieren</description>
+    <message>Dictate wants to install a signed update of itself.</message>
+    <message xml:lang="de">Dictate möchte ein signiertes Update von sich selbst installieren.</message>
+    <icon_name>dictate</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dictate/dictate-update</annotate>
+  </action>
+</policyconfig>

@@ -1,4 +1,7 @@
-"""Local German STT via sherpa-onnx + parakeet-primeline (int8, CPU-only).
+"""Local STT via sherpa-onnx + Parakeet (int8, CPU-only): parakeet-primeline
+for German, or NVIDIA's Parakeet TDT 0.6B v3 for 25 European languages
+(English, Polish, French … found by itself). Both are the same size and
+speed; MODELS lists them, select() picks the one in use (config "model").
 
 Offline transducer. Loads once at first use, warmed up so subsequent decodes
 have consistent latency. Not thread-safe over a single recognizer instance —
@@ -16,33 +19,88 @@ from i18n import tr
 # huggingface_hub warns on Windows that its cache cannot use symlinks; we
 # download straight into MODEL_DIR, so the cache layout does not matter.
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+# Its progress bars go nowhere useful: the GUI watches the folder instead,
+# and under pythonw.exe there is no console to draw them on (issue #20).
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+# The hub gives up after 10 s without data by default, which a slow link exceeds.
+os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "60")
 
-MODEL_DIR = core.DATA_DIR / "models" / "parakeet-primeline-onnx"
-MODEL_REPO = "flozen1981/parakeet-primeline-onnx"
-# Pin the revision so users always get the exact bits we tested against.
-MODEL_REVISION = "d548e25b9bfe559aa274f361892dc4ed5d64743a"
-MODEL_FILES = [
-    "encoder.int8.onnx",
-    "encoder.int8.onnx.data",   # the 621 MB weight blob — MUST be next to encoder.int8.onnx
-    "decoder.int8.onnx",
-    "joiner.int8.onnx",
-    "tokens.txt",
-]
+# Each revision is pinned, so users always get the exact bits we tested against.
+MODELS = {
+    "parakeet-primeline-int8": {
+        "dir": "parakeet-primeline-onnx",
+        "repo": "flozen1981/parakeet-primeline-onnx",
+        "revision": "d548e25b9bfe559aa274f361892dc4ed5d64743a",
+        "files": ["encoder.int8.onnx",
+                  "encoder.int8.onnx.data",   # the 621 MB weight blob — MUST be next to encoder.int8.onnx
+                  "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"],
+        "bytes": 650_000_000,     # for the progress bar when the hub cannot be asked for the sizes
+    },
+    "parakeet-tdt-0.6b-v3-int8": {
+        "dir": "parakeet-tdt-0.6b-v3-int8",
+        "repo": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+        "revision": "ed5d745623472f97cfc2e6c2916ee248798fc5a8",
+        "files": ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"],
+        "bytes": 671_000_000,
+    },
+}
+DEFAULT_MODEL = "parakeet-primeline-int8"
+MULTILINGUAL_MODEL = "parakeet-tdt-0.6b-v3-int8"
+
+
+def model_dir(model: str = "") -> "core.Path":
+    return core.DATA_DIR / "models" / MODELS[_known(model)]["dir"]
+
+
+def _known(model: str = "") -> str:
+    model = model or _current
+    return model if model in MODELS else DEFAULT_MODEL
+
+
+def select(model: str) -> str:
+    """Use this model from now on (an unknown name: the German one)."""
+    global _current, MODEL_DIR, MODEL_REPO, MODEL_REVISION, MODEL_FILES, MODEL_BYTES
+    _current = model if model in MODELS else DEFAULT_MODEL
+    m = MODELS[_current]
+    MODEL_DIR = model_dir(_current)
+    MODEL_REPO, MODEL_REVISION, MODEL_FILES, MODEL_BYTES = m["repo"], m["revision"], m["files"], m["bytes"]
+    return _current
+
+
+_current = DEFAULT_MODEL
+MODEL_DIR = MODEL_REPO = MODEL_REVISION = MODEL_FILES = MODEL_BYTES = None
+select(DEFAULT_MODEL)
 TARGET_SR = 16000
 DEFAULT_THREADS = 4
 TARGET_PEAK = 0.5   # quiet pieces are raised to this peak before decoding
 MAX_GAIN = 30.0     # but never amplified more than this, so room noise stays noise
 
 
-def model_installed() -> bool:
-    return all((MODEL_DIR / f).exists() for f in MODEL_FILES)
+def model_installed(model: str = "") -> bool:
+    model = _known(model)
+    return all((model_dir(model) / f).exists() for f in MODELS[model]["files"])
 
 
-def download_model(progress_cb: Optional[Callable[[str], None]] = None) -> None:
-    """Download the pinned model revision from HuggingFace into MODEL_DIR.
+def model_size_bytes(model: str = "") -> int:
+    """Total size of the model files, from the hub; its "bytes" when offline."""
+    m = MODELS[_known(model)]
+    try:
+        from huggingface_hub import HfApi
+        infos = HfApi().get_paths_info(m["repo"], m["files"], revision=m["revision"])
+        total = sum(getattr(i, "size", 0) or 0 for i in infos)
+        return total or m["bytes"]
+    except Exception:
+        return m["bytes"]
 
-    Blocks. Raises RuntimeError on failure. `progress_cb(msg)` gets short
-    status strings for GUI display.
+
+def download_model(progress_cb: Optional[Callable[[str], None]] = None,
+                   fraction_cb: Optional[Callable[[Optional[float]], None]] = None, model: str = "") -> None:
+    """Download the pinned revision of the model ("" the one in use) from
+    HuggingFace into its folder.
+
+    Blocks. Raises RuntimeError on failure. `progress_cb(msg)` gets status
+    lines with bytes, speed and time left; `fraction_cb(0..1 or None)` feeds a
+    progress bar.
     """
     try:
         from huggingface_hub import snapshot_download
@@ -50,14 +108,21 @@ def download_model(progress_cb: Optional[Callable[[str], None]] = None) -> None:
         raise RuntimeError(
             "huggingface_hub is not installed — run: pip install huggingface_hub"
         ) from e
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    model = _known(model)
+    m, folder = MODELS[model], model_dir(model)
+    folder.mkdir(parents=True, exist_ok=True)
     if progress_cb:
         progress_cb(tr("Downloading model (~640 MB, one-time) ..."))
-    snapshot_download(
-        repo_id=MODEL_REPO,
-        revision=MODEL_REVISION,
-        local_dir=str(MODEL_DIR),
-        allow_patterns=MODEL_FILES,
+    meter = core.ProgressMeter(tr("Model"), progress_cb, fraction_cb)
+    core.run_watching_folder(
+        lambda: snapshot_download(
+            repo_id=m["repo"],
+            revision=m["revision"],
+            local_dir=str(folder),
+            allow_patterns=m["files"],
+            etag_timeout=60,
+        ),
+        folder, model_size_bytes(model), meter,
     )
     if progress_cb:
         progress_cb(tr("Model downloaded."))
@@ -66,8 +131,9 @@ def download_model(progress_cb: Optional[Callable[[str], None]] = None) -> None:
 class LocalRecognizer:
     """Wraps sherpa_onnx.OfflineRecognizer with async load + warmup + decode lock."""
 
-    def __init__(self, num_threads: int):
+    def __init__(self, num_threads: int, model: str = ""):
         self.num_threads = num_threads
+        self.model = _known(model)
         self._recognizer = None
         self._decode_lock = threading.Lock()
         self._ready = threading.Event()
@@ -77,11 +143,12 @@ class LocalRecognizer:
     def _load(self) -> None:
         try:
             import sherpa_onnx
+            folder = model_dir(self.model)
             rec = sherpa_onnx.OfflineRecognizer.from_transducer(
-                encoder=str(MODEL_DIR / "encoder.int8.onnx"),
-                decoder=str(MODEL_DIR / "decoder.int8.onnx"),
-                joiner=str(MODEL_DIR / "joiner.int8.onnx"),
-                tokens=str(MODEL_DIR / "tokens.txt"),
+                encoder=str(folder / "encoder.int8.onnx"),
+                decoder=str(folder / "decoder.int8.onnx"),
+                joiner=str(folder / "joiner.int8.onnx"),
+                tokens=str(folder / "tokens.txt"),
                 model_type="nemo_transducer",
                 num_threads=self.num_threads,
                 decoding_method="greedy_search",
@@ -160,6 +227,59 @@ def _split(audio: np.ndarray, max_s: float = MAX_CHUNK_S):
     yield audio
 
 
+# Pauses: stretches that are quiet compared with the speech of the same
+# recording. Measured with 35 s, 2 min and 5 min of dictation: pieces of about
+# 15 s cut in such pauses decode with no more wrong words than one pass, and
+# three recognizers side by side finish in under half the time.
+_PAUSE_FRAME_S = 0.05
+_PAUSE_MIN_S = 0.25
+_PAUSE_LEVEL = 0.04     # of the 95th percentile of the frame levels
+
+
+def pauses(audio: np.ndarray) -> list:
+    """Sample positions in the middle of every pause of at least _PAUSE_MIN_S.
+    audio: float32 or int16, one dimension."""
+    frame = int(_PAUSE_FRAME_S * TARGET_SR)
+    n = len(audio) // frame
+    if n < 2:
+        return []
+    frames = audio[:n * frame].astype(np.float32).reshape(n, frame)
+    rms = np.sqrt((frames ** 2).mean(axis=1))
+    quiet = rms < _PAUSE_LEVEL * np.percentile(rms, 95)
+    need = int(round(_PAUSE_MIN_S / _PAUSE_FRAME_S))
+    out, start = [], None
+    for i in range(n + 1):
+        q = i < n and bool(quiet[i])
+        if q and start is None:
+            start = i
+        elif not q and start is not None:
+            if i - start >= need:
+                out.append((start + i) // 2 * frame)
+            start = None
+    return out
+
+
+def split_at_pauses(audio: np.ndarray, target_s: float = 15.0, max_s: float = 45.0) -> list:
+    """Pieces of about target_s, cut only where the speaker pauses. A piece
+    grows up to max_s to reach a pause; where there is none it stays as long
+    as it is (the caller cuts those by level)."""
+    marks = pauses(audio)
+    lo, want, hi, rest = (int(x * TARGET_SR) for x in (4.0, target_s, max_s, 3.0))
+    pieces, last = [], 0
+    while len(audio) - last > want * 1.4:
+        near = [p for p in marks if last + lo < p <= last + hi and len(audio) - p > rest]
+        if not near:
+            later = [p for p in marks if p > last + hi and len(audio) - p > rest]
+            if not later:
+                break
+            near = later[:1]
+        cut = min(near, key=lambda p: abs(p - last - want))
+        pieces.append(audio[last:cut])
+        last = cut
+    pieces.append(audio[last:])
+    return pieces
+
+
 _instance: Optional[LocalRecognizer] = None
 _instance_lock = threading.Lock()
 
@@ -168,13 +288,15 @@ def get_recognizer(num_threads: int = DEFAULT_THREADS) -> LocalRecognizer:
     """Get or (re)create the process-wide singleton.
 
     sherpa-onnx does not let us change num_threads on an existing recognizer,
-    so a thread-count change drops the old one and builds a fresh one. The
-    caller pays the ~0.8 s load cost only when the setting actually changes.
+    so a thread-count change drops the old one and builds a fresh one, and so
+    does a change of the model in use (select). The caller pays the ~0.8 s
+    load cost only when the setting actually changes.
     """
     global _instance
     with _instance_lock:
-        if _instance is None or _instance.num_threads != num_threads:
-            _instance = LocalRecognizer(num_threads)
+        if (_instance is None or _instance.num_threads != num_threads
+                or getattr(_instance, "model", _current) != _current):
+            _instance = LocalRecognizer(num_threads)        # the model in use (select)
         return _instance
 
 

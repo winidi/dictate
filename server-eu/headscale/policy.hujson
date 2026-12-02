@@ -1,0 +1,16 @@
+// Dictate network policy: every Dictate user is one Headscale user (the PC
+// and its phones). A user's devices may reach each other and nothing else.
+//
+// autogroup:member = every personal (untagged) device; autogroup:self =
+// devices of the same user as the source. Headscale compiles this per node
+// and leaves every other user's devices out of a node's network map
+// entirely, so they are neither visible nor reachable.
+{
+  "grants": [
+    {
+      "src": ["autogroup:member"],
+      "dst": ["autogroup:self"],
+      "ip": ["*"]
+    }
+  ]
+}

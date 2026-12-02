@@ -1,0 +1,32 @@
+Brepper
+Copyright (C) 2026 Dirk Winiecki <https://brepper.com>
+
+Brepper is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. It is distributed WITHOUT ANY WARRANTY; see the
+full text of the license in the file LICENSE.
+
+The source code of Brepper is at https://github.com/winidi/brepper.
+
+ADDITIONAL TERMS (section 7 of the license)
+
+These terms are part of the license of Brepper and apply together with
+the GNU Affero General Public License in the file LICENSE.
+
+a) Attribution (section 7 b). Every copy and every modified version of
+   Brepper, and every work based on it, must keep the attribution
+   "Based on Brepper by Dirk Winiecki (https://brepper.com)" in the
+   Appropriate Legal Notices it displays (an "About" or "Info" screen or
+   its equivalent), and must keep the copyright notices in the source.
+
+b) Modified versions (section 7 c). A modified version must be marked as
+   different from the original, and must not claim to be Brepper or to
+   come from its author.
+
+c) Name (section 7 e). This license grants no right to use the name
+   "Brepper", its logo or its look as the name or mark of another
+   product or service. A modified version must carry a different name.
+
+Parts of Brepper are adapted from other projects under their own licenses;
+see THIRD_PARTY_LICENSES.md.

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Set up Brepper Dictate – guide in 3 steps</title>
+<meta name="description" content="How to set up the dictation app Brepper Dictate: install the PC program, scan the code, start voice typing. Speech recognition runs on your own computer.">
+<link rel="canonical" href="https://brepper.com/en/dictate/setup/">
+<link rel="alternate" hreflang="de" href="https://brepper.com/dictate/setup/">
+<link rel="alternate" hreflang="en" href="https://brepper.com/en/dictate/setup/">
+<link rel="alternate" hreflang="x-default" href="https://brepper.com/en/dictate/setup/">
+<meta name="theme-color" content="#10131c">
+<link rel="stylesheet" href="/style.css?v=5">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"HowTo","name":"Set up Brepper Dictate","totalTime":"PT15M","step":[{"@type":"HowToStep","name":"Install Dictate on your PC","text":"Download Dictate for Windows or Linux, install it and start it."},{"@type":"HowToStep","name":"Connect phone","text":"In the PC program click “Connect phone”. A QR code appears."},{"@type":"HowToStep","name":"Scan the code","text":"In the app tap “Scan code”, point the camera at the QR code and allow the permissions."}]}</script>
+</head>
+<body class="wide">
+<header class="top">
+  <a class="brand" href="/en/">Brepper Dictate</a>
+  <a href="/en/dictate/setup/">Set up</a>
+  <a href="/download/">Download</a>
+  <a href="/dictate/privacy/#en">Privacy</a>
+  <a class="lang" href="/dictate/setup/" hreflang="de" lang="de">Deutsch</a>
+</header>
+<main>
+  <h1>Set up Dictate</h1>
+  <p class="lead">Three steps, allow about 15 minutes. You need your Android phone and a PC with Windows or Linux. The PC must be on while you dictate, because that is where your speech is recognised.</p>
+
+  <section class="card needs">
+    <h3>What your PC needs</h3>
+    <ul class="facts"><li><b>Windows 10/11 or Linux</b><span>64 bit, 8 GB of memory, 1 GB of free space.</span></li><li><b>Processor with 4 cores</b><span>Speech recognition runs on the processor. No graphics card needed.</span></li><li><b>For styles like email or English</b><span>A second model (3.4 GB download). Fastest with a graphics card with 4 GB of memory, works without one too.</span></li></ul>
+    <p class="small">One PC is enough for several phones and people.</p>
+  </section>
+
+  <ol class="steps">
+    <li>
+      <div>
+        <h3>Install Dictate on your PC</h3>
+        <p>The program turns your speech into text. That is why nothing has to go to a cloud.</p>
+        <p class="small">Reading this on your phone? On the PC, open in the browser: <b>brepper.com/pc</b></p>
+        <div class="actions">
+          <a class="btn" href="/download/Dictate-Setup-0.9.4.exe">Windows (59 MB)</a>
+          <a class="btn ghost" href="/download/dictate_0.9.4_amd64.deb">Linux .deb</a>
+          <a class="btn ghost" href="/download/Dictate-0.9.4-x86_64.AppImage">AppImage</a>
+        </div>
+      </div>
+      <div class="pic"><span class="pill win">Dictate-Setup.exe</span>On first start it downloads the speech model (640 MB).</div>
+    </li>
+    <li>
+      <div>
+        <h3>On the PC, click “Connect phone”</h3>
+        <p>Choose “Built-in” and then “Tailscale account”. Sign in once in the browser. Then a QR code appears.</p>
+        <p class="small">Tailscale is a free service that connects phone and PC securely. It cannot read your recordings. It also works without Tailscale: <a href="/en/dictate/own-server/">with a server of your own (Headscale)</a>.</p>
+      </div>
+      <div class="pic"><span class="qr" role="img" aria-label="QR code"></span>Connect phone</div>
+    </li>
+    <li>
+      <div>
+        <h3>In the app, tap “Scan code”</h3>
+        <p>Point the camera at the QR code. The app then asks for four permissions and explains each one.</p>
+      </div>
+      <div class="pic"><span class="pill">Scan code</span>Brepper Dictate on your phone</div>
+    </li>
+  </ol>
+  <div class="done"><span class="ok">✓</span><p><b>Done.</b> Tap into a text field, for example in your messages. The bubble appears next to the keyboard: tap, speak, tap again.</p></div>
+
+  <section class="how">
+    <h2>How it fits together</h2>
+    <p class="lead">The private network brings phone and PC together. Your recording goes encrypted to the PC, the text comes back.</p>
+    <div class="tri" role="img" aria-label="Diagram: phone and PC sign in to the private network. The recording goes from phone to PC, the text back.">
+      <svg class="tri-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M17 80 L50 18"/><path d="M83 80 L50 18"/></svg>
+      <div class="tn tn-net"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18.5" r="2.5"/><circle cx="19" cy="18.5" r="2.5"/><path d="M10.8 7.2 6.3 16.3M13.2 7.2l4.5 9.1M7.5 18.5h9"/></svg><b>Private network</b><small>Tailscale or your Headscale server</small></div>
+      <div class="tn tn-a"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><b>Your phone</b><small>records</small></div>
+      <div class="flow"><div class="go"><span>recording, encrypted</span><i></i></div><div class="back"><i></i><span>finished text</span></div></div>
+      <div class="tn tn-b"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg><b>Your PC</b><small>recognises the speech</small></div>
+    </div>
+    <ul class="legend"><li><i class="dash"></i>Devices find each other</li><li><i class="solid"></i>Your data</li></ul>
+    <div class="ways"><div class="way"><p class="eyebrow">Way 1 · easiest</p><h3>Tailscale account</h3><p>Free, sign in once in the browser. Tailscale then connects phone and PC. In the PC program: “Tailscale account”.</p></div><div class="way"><p class="eyebrow">Way 2 · all in your own hands</p><h3>Own server with Headscale</h3><p>A small rented server (VPS) that belongs to you connects phone and PC. If you like, it also recognises the speech, so no PC has to run. In the PC program: “Own server”. We set it up on request: hello@brepper.com</p></div></div>
+  </section>
+
+  <section class="band" style="margin-top:44px">
+    <p class="eyebrow">Privacy</p>
+    <h2>What happens to your data</h2>
+    <div class="route">
+      <div class="node">Your phone<small>records</small></div>
+      <div class="wire"><span>encrypted</span></div>
+      <div class="node">Your PC<small>recognises the speech</small></div>
+    </div>
+    <ul class="facts">
+      <li><b>Only to your computer</b><span>Recording and text go to no other device.</span></li>
+      <li><b>No account with us</b><span>We see neither your voice nor your text.</span></li>
+      <li><b>Passwords are off limits</b><span>The app never reads password or number fields.</span></li>
+    </ul>
+    <p class="small" style="margin-top:22px"><a href="/dictate/privacy/#en">Read the privacy policy</a></p>
+  </section>
+
+  <h2>If something does not work</h2>
+  <details><summary>Windows warns during installation</summary><p>The program is not signed yet. Choose “More info” and then “Run anyway”.</p></details>
+  <details><summary>The bubble does not appear</summary><p>Open the app. The top of the screen shows which permission is missing. Tap it and allow it.</p></details>
+  <details><summary>The app cannot reach the PC</summary><p>The PC must be on and Dictate must be running. Open “Connect phone” on the PC, it shows the reason.</p></details>
+  <details><summary>I do not want a Tailscale account</summary><p>Then connect phone and PC through a server of your own with Headscale. <a href="/en/dictate/own-server/">Read the guide</a></p></details>
+  <details><summary>I have no PC that is always on</summary><p>Use a small server of your own. We set it up on request: hello@brepper.com</p></details>
+</main>
+<footer>
+  <span>© 2026 Remindily GmbH</span>
+  <a href="/dictate/privacy/#en">Privacy</a>
+  <a href="/impressum/">Imprint</a>
+  <a href="mailto:hello@brepper.com">hello@brepper.com</a>
+</footer>
+</body>
+</html>

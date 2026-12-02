@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutzerklärung / Privacy Policy – Brepper Dictate</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Brepper Dictate</a>
+  <a href="#de">Deutsch</a>
+  <a href="#en">English</a>
+  <a href="/impressum/">Impressum</a>
+</header>
+<main>
+
+<section id="de" lang="de">
+<h1>Datenschutzerklärung</h1>
+<p class="small">Für die Android-App „Brepper Dictate“ (com.brepper.dictate), das Desktop-Programm Dictate und diese Website. Stand: 12. November 2026.</p>
+
+<div class="card">
+<strong>Kurz gesagt:</strong> Dictate hat kein Konto, keine Werbung und keine Auswertung. Deine Sprachaufnahmen und Texte gehen nur an den Server, den du selbst eingerichtet hast, in der Regel dein eigener PC. Wir, die Remindily GmbH, erhalten sie nicht.
+</div>
+
+<h2>1. Verantwortlicher</h2>
+<p>Remindily GmbH, Amselweg 28d, 31224 Peine, Deutschland<br>
+E-Mail: <a href="mailto:hello@brepper.com">hello@brepper.com</a></p>
+
+<h2>2. Was die App liest</h2>
+<h3>Über das Mikrofon</h3>
+<p>Die App nimmt nur auf, während du diktierst: vom Antippen oder Halten der Blase bis zum Senden oder Abbrechen. Wenn du in den Einstellungen den „Vorlauf“ einschaltest (standardmäßig aus), hält die App zusätzlich die letzten 0,3 Sekunden im Arbeitsspeicher bereit, solange die Blase sichtbar ist. Dieser Vorlauf wird nie gespeichert und verworfen, wenn du nicht aufnimmst.</p>
+
+<h3>Über die Bedienungshilfe (AccessibilityService-API)</h3>
+<p>Die Bedienungshilfe ist nötig, damit die Blase neben der Tastatur erscheint und der diktierte Text an der Cursorposition eingesetzt werden kann. Sie ist nur aktiv, wenn du ihr vorher in der App zugestimmt und sie in den Android-Einstellungen eingeschaltet hast. Sie liest:</p>
+<ul>
+  <li>welches Textfeld gerade den Fokus hat und ob es bearbeitbar ist;</li>
+  <li>den Namen der App, in der du schreibst (Paketname, zum Beispiel <code>com.whatsapp</code>), und ihren Fenstertitel. Der Fenstertitel kann den <strong>Namen eines Kontakts</strong> enthalten, zum Beispiel den Titel eines Chats;</li>
+  <li>Art des Feldes (Kennung, Eingabetyp, Passwort-Merkmal), um Passwort-, PIN-, Zahlen- und Telefonfelder auszulassen;</li>
+  <li>den <strong>Text um den Cursor</strong> in dem Feld, in das du diktierst: bis zu 1.500 Zeichen davor und 300 Zeichen danach, einmal beim Start der Aufnahme („Kontext“, abschaltbar), sowie den Text im Moment des Einsetzens. Dieser Text kann <strong>persönliche Inhalte</strong> enthalten: Nachrichten, E-Mails, Namen und andere Inhalte, die du geschrieben hast;</li>
+  <li>markierten Text, wenn du „Bearbeiten statt Diktieren“ auf eine Markierung anwendest;</li>
+  <li>bis zu 10 Sekunden nach einem Diktat deine Änderungen in genau diesem Feld, um dir anzubieten, ein korrigiertes Wort ins Wörterbuch aufzunehmen (abschaltbar).</li>
+</ul>
+<p>Die App liest keine anderen Bildschirminhalte, keine Fotos, kein Adressbuch und keinen Standort. Sie tippt und handelt nicht selbstständig; sie setzt nur den Text ein, den du diktiert hast.</p>
+
+<h3>Über die Kamera</h3>
+<p>Nur wenn du einen Einrichtungscode (QR-Code) scannst. Das Bild wird auf dem Gerät ausgewertet und nicht gespeichert oder gesendet.</p>
+
+<h2>3. Was die App sendet, und wohin</h2>
+<p>Die App sendet ausschließlich an die Dictate-Server, die <strong>du selbst eingerichtet</strong> hast (dein PC oder dein eigener Server). Pro Diktat sind das:</p>
+<ul>
+  <li>die Sprachaufnahme;</li>
+  <li>Paketname und Fenstertitel der App, in die du diktierst;</li>
+  <li>den Kontext und gegebenenfalls den markierten Text (siehe oben), solange du das nicht abschaltest;</li>
+  <li>deine Wörterbuch-Einträge als Erkennungshilfe, den gewählten Modus, die Sprache und deine Notizen je App.</li>
+</ul>
+<p>Zweck ist allein, dein Diktat richtig zu erkennen, zu schreiben und einzusetzen. Dein Server speichert vom Handy keinen Text, nur die Dauer der Aufnahmen je Gerät. Wir erhalten nichts davon. Es gibt keine Analyse-, Werbe- oder Absturzdienste in der App.</p>
+<p>Solange die Blase sichtbar ist, fragt die App deine Server etwa alle 30 Sekunden, ob sie erreichbar sind.</p>
+
+<h2>4. Verbindung zwischen Handy und PC</h2>
+<p>Handy und PC verbinden sich über ein privates, Ende zu Ende verschlüsseltes Netz (WireGuard). Du wählst bei der Einrichtung, wer die beiden Geräte miteinander bekannt macht:</p>
+<ul>
+  <li><strong>Tailscale-Konto:</strong> Die Vermittlung übernimmt Tailscale Inc. (Kanada). Dort werden Kontodaten, Gerätenamen, öffentliche Schlüssel und IP-Adressen verarbeitet. Es gilt die Datenschutzerklärung von Tailscale. Deine Aufnahmen und Texte kann Tailscale nicht lesen.</li>
+  <li><strong>Eigener Server:</strong> Die Vermittlung läuft auf einem Server, den du selbst betreibst. Dafür bist du selbst verantwortlich.</li>
+  <li><strong>Dictate-Testnetz</strong> (nur für Tests, Server in Deutschland): Wenn du es nutzt, verarbeiten wir auf unserem Server eine zufällige Kontokennung, die Namen und öffentlichen Schlüssel deiner Geräte, ihre IP-Adressen und die Zeit der letzten Verbindung, um die Geräte zu verbinden und Missbrauch zu begrenzen. Kann keine direkte Verbindung aufgebaut werden, läuft der Verkehr verschlüsselt über unser Relais; lesen können wir ihn nicht. Mit „Netz verlassen“ im Desktop-Programm werden Konto und Geräte auf unserem Server gelöscht.</li>
+</ul>
+
+<h2>5. Was auf dem Handy gespeichert wird</h2>
+<ul>
+  <li>deine Einstellungen, Serveradressen und Zugangsschlüssel (Schlüssel verschlüsselt im Android Keystore);</li>
+  <li>ein Fehlerprotokoll mit den letzten 200 Ereignissen (Zeit, Art, Dauer, Zeichenzahl, Server, Fehlermeldung), <strong>nie Text oder Ton</strong>;</li>
+  <li>nur wenn du ihn einschaltest: ein verschlüsselter Verlauf der letzten 50 Diktate (Zeit, App, Text), nie Ton;</li>
+  <li>Wörterbuch, Textbausteine, Notizen je App und die Liste gesperrter Apps, die du selbst anlegst.</li>
+</ul>
+<p>Alles davon bleibt auf dem Gerät und wird gelöscht, wenn du die App deinstallierst oder ihre Daten löschst. Die Android-Sicherung ist für die App abgeschaltet.</p>
+
+<h2>6. Desktop-Programm</h2>
+<p>Das Desktop-Programm erkennt Sprache auf deinem Rechner. Es speichert einen Verlauf deiner eigenen Diktate (30 Tage, abschaltbar) und ein Protokoll lokal auf dem Rechner. Wenn du auf Wunsch einen fremden Sprachdienst einträgst, gelten dessen Bedingungen; ohne dein Zutun wird keiner verwendet.</p>
+
+<h2>7. Diese Website</h2>
+<p>Die Website setzt keine Cookies und bindet keine fremden Inhalte ein. Beim Aufruf verarbeitet der Server technisch notwendig deine IP-Adresse, um die Seite auszuliefern. Zugriffe werden nicht dauerhaft protokolliert. Der Server steht in Deutschland (netcup GmbH).</p>
+
+<h2>8. Rechtsgrundlagen und Speicherdauer</h2>
+<p>Soweit wir Daten verarbeiten (Testnetz, Website, E-Mails an uns), geschieht das zur Bereitstellung des Dienstes (Art. 6 Abs. 1 Buchst. b DSGVO) und aus berechtigtem Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 Buchst. f DSGVO). Daten des Testnetzes bleiben gespeichert, bis du das Netz verlässt oder das Konto längere Zeit ungenutzt ist. E-Mails bewahren wir auf, solange es für die Bearbeitung nötig ist.</p>
+
+<h2>9. Deine Rechte</h2>
+<p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Schreib uns dafür an <a href="mailto:hello@brepper.com">hello@brepper.com</a>. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der Landesbeauftragten für den Datenschutz Niedersachsen.</p>
+
+<h2>10. Änderungen</h2>
+<p>Wenn sich die App ändert, passen wir diese Erklärung an. Der Stand steht oben.</p>
+</section>
+
+<hr>
+
+<section id="en" lang="en">
+<h1>Privacy Policy</h1>
+<p class="small">For the Android app “Brepper Dictate” (com.brepper.dictate), the Dictate desktop program and this website. Last updated: 12 November 2026.</p>
+
+<div class="card">
+<strong>In short:</strong> Dictate has no account, no ads and no analytics. Your voice recordings and texts go only to the server you set up yourself, usually your own PC. We, Remindily GmbH, do not receive them.
+</div>
+
+<h2>1. Controller</h2>
+<p>Remindily GmbH, Amselweg 28d, 31224 Peine, Germany<br>
+Email: <a href="mailto:hello@brepper.com">hello@brepper.com</a></p>
+
+<h2>2. What the app reads</h2>
+<h3>Through the microphone</h3>
+<p>The app records only while you dictate: from tapping or holding the bubble until you send or cancel. If you switch on “pre-roll” in the settings (off by default), the app also keeps the last 0.3 seconds in memory while the bubble is visible. This buffer is never stored and is discarded unless you start a recording.</p>
+
+<h3>Through the accessibility service (AccessibilityService API)</h3>
+<p>The accessibility service is needed so that the bubble can appear next to the keyboard and the dictated text can be inserted at the cursor. It is active only after you have given your consent in the app and switched it on in the Android settings. It reads:</p>
+<ul>
+  <li>which text field has the focus and whether it is editable;</li>
+  <li>the name of the app you are writing in (package name, for example <code>com.whatsapp</code>) and its window title. The window title can contain the <strong>name of a contact</strong>, for example the title of a chat;</li>
+  <li>the kind of field (view id, input type, password flag), in order to stay away from password, PIN, number and phone fields;</li>
+  <li>the <strong>text around the cursor</strong> in the field you dictate into: up to 1,500 characters before and 300 characters after it, once when a recording starts (“context”, can be switched off), and the text at the moment of insertion. This text can contain <strong>personal content</strong>: messages, emails, names and other content you wrote;</li>
+  <li>selected text, when you use “edit instead of dictate” on a selection;</li>
+  <li>for up to 10 seconds after a dictation, the changes you make in that same field, to offer to add a corrected word to your dictionary (can be switched off).</li>
+</ul>
+<p>The app reads no other screen content, no photos, no address book and no location. It does not tap or act on its own; it only inserts the text you dictated.</p>
+
+<h3>Through the camera</h3>
+<p>Only when you scan a setup code (QR code). The image is processed on the device and is neither stored nor sent.</p>
+
+<h2>3. What the app sends, and where</h2>
+<p>The app sends data only to the Dictate servers <strong>you set up yourself</strong> (your PC or your own server). For each dictation these are:</p>
+<ul>
+  <li>the voice recording;</li>
+  <li>the package name and window title of the app you dictate into;</li>
+  <li>the context and, where applicable, the selected text (see above), unless you switch this off;</li>
+  <li>your dictionary entries as a recognition hint, the chosen mode, the language and your per-app notes.</li>
+</ul>
+<p>The only purpose is to recognise, write and insert your dictation correctly. Your server stores no text from the phone, only the duration of recordings per device. We receive none of it. The app contains no analytics, advertising or crash-reporting services.</p>
+<p>While the bubble is visible, the app asks your servers about every 30 seconds whether they are reachable.</p>
+
+<h2>4. Connection between phone and PC</h2>
+<p>Phone and PC connect through a private, end-to-end encrypted network (WireGuard). During setup you choose who introduces the two devices to each other:</p>
+<ul>
+  <li><strong>Tailscale account:</strong> coordination is done by Tailscale Inc. (Canada), which processes account data, device names, public keys and IP addresses. Tailscale's privacy policy applies. Tailscale cannot read your recordings or texts.</li>
+  <li><strong>Own server:</strong> coordination runs on a server you operate yourself. You are responsible for it.</li>
+  <li><strong>Dictate test network</strong> (for testing only, server in Germany): if you use it, our server processes a random account id, the names and public keys of your devices, their IP addresses and the time of the last connection, in order to connect the devices and to limit abuse. If no direct connection is possible, traffic passes through our relay in encrypted form; we cannot read it. “Leave network” in the desktop program deletes the account and its devices from our server.</li>
+</ul>
+
+<h2>5. What is stored on the phone</h2>
+<ul>
+  <li>your settings, server addresses and access tokens (tokens encrypted with the Android Keystore);</li>
+  <li>an error log with the last 200 events (time, kind, duration, character count, server, error message), <strong>never text or audio</strong>;</li>
+  <li>only if you switch it on: an encrypted history of the last 50 dictations (time, app, text), never audio;</li>
+  <li>the dictionary, snippets, per-app notes and block list you create yourself.</li>
+</ul>
+<p>All of this stays on the device and is deleted when you uninstall the app or clear its data. Android backup is switched off for the app.</p>
+
+<h2>6. Desktop program</h2>
+<p>The desktop program recognises speech on your own computer. It keeps a history of your own dictations (30 days, can be switched off) and a log locally on that computer. If you choose to enter a third-party speech service, that service's terms apply; none is used unless you set it up.</p>
+
+<h2>7. This website</h2>
+<p>The website sets no cookies and embeds no third-party content. When you open it, the server necessarily processes your IP address to deliver the page. Requests are not logged permanently. The server is located in Germany (netcup GmbH).</p>
+
+<h2>8. Legal bases and retention</h2>
+<p>Where we process data (test network, website, emails to us), we do so to provide the service (Art. 6(1)(b) GDPR) and on the basis of our legitimate interest in secure operation (Art. 6(1)(f) GDPR). Test network data is kept until you leave the network or the account has been unused for a longer period. We keep emails as long as needed to handle them.</p>
+
+<h2>9. Your rights</h2>
+<p>You have the right of access, rectification, erasure, restriction of processing, data portability and objection. Write to <a href="mailto:hello@brepper.com">hello@brepper.com</a>. You may also lodge a complaint with a data protection supervisory authority.</p>
+
+<h2>10. Changes</h2>
+<p>When the app changes, we update this policy. The date is shown at the top.</p>
+</section>
+
+</main>
+<footer>
+  <span>© 2026 Remindily GmbH</span>
+  <a href="/">Brepper Dictate</a>
+  <a href="/impressum/">Impressum</a>
+</footer>
+</body>
+</html>

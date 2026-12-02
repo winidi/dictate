@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brepper Dictate einrichten – Anleitung in 3 Schritten</title>
+<meta name="description" content="So richtest du die Diktier-App Brepper Dictate ein: PC-Programm installieren, Code scannen, diktieren. Die Spracherkennung läuft auf deinem eigenen Rechner.">
+<link rel="canonical" href="https://brepper.com/dictate/setup/">
+<link rel="alternate" hreflang="de" href="https://brepper.com/dictate/setup/">
+<link rel="alternate" hreflang="en" href="https://brepper.com/en/dictate/setup/">
+<link rel="alternate" hreflang="x-default" href="https://brepper.com/en/dictate/setup/">
+<meta name="theme-color" content="#10131c">
+<link rel="stylesheet" href="/style.css?v=5">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"HowTo","name":"Brepper Dictate einrichten","totalTime":"PT15M","step":[{"@type":"HowToStep","name":"Dictate auf dem PC installieren","text":"Dictate für Windows oder Linux herunterladen, installieren und starten."},{"@type":"HowToStep","name":"Handy verbinden","text":"Im PC-Programm auf „Handy verbinden“ klicken. Ein QR-Code erscheint."},{"@type":"HowToStep","name":"Code scannen","text":"In der App „Code scannen“ antippen, die Kamera auf den QR-Code halten und die Berechtigungen erlauben."}]}</script>
+</head>
+<body class="wide">
+<header class="top">
+  <a class="brand" href="/">Brepper Dictate</a>
+  <a href="/dictate/setup/">Einrichten</a>
+  <a href="/download/">Download</a>
+  <a href="/dictate/privacy/">Datenschutz</a>
+  <a class="lang" href="/en/dictate/setup/" hreflang="en" lang="en">English</a>
+</header>
+<main>
+  <h1>Dictate einrichten</h1>
+  <p class="lead">Drei Schritte, plane etwa 15 Minuten ein. Du brauchst dein Android-Handy und einen PC mit Windows oder Linux. Der PC muss eingeschaltet sein, wenn du diktierst, denn dort wird die Sprache erkannt.</p>
+
+  <section class="card needs">
+    <h3>Was dein PC braucht</h3>
+    <ul class="facts"><li><b>Windows 10/11 oder Linux</b><span>64 Bit, 8 GB Arbeitsspeicher, 1 GB freier Platz.</span></li><li><b>Prozessor mit 4 Kernen</b><span>Die Spracherkennung läuft auf dem Prozessor. Eine Grafikkarte ist nicht nötig.</span></li><li><b>Für Stile wie E-Mail oder Englisch</b><span>Ein zweites Modell (3,4 GB Download). Am schnellsten mit einer Grafikkarte mit 4 GB Speicher, läuft auch ohne.</span></li></ul>
+    <p class="small">Ein PC reicht für mehrere Handys und Personen.</p>
+  </section>
+
+  <ol class="steps">
+    <li>
+      <div>
+        <h3>Dictate auf dem PC installieren</h3>
+        <p>Das Programm verwandelt deine Sprache in Text. Deshalb muss nichts in eine Cloud.</p>
+        <p class="small">Du liest das am Handy? Öffne am PC im Browser: <b>brepper.com/pc</b></p>
+        <div class="actions">
+          <a class="btn" href="/download/Dictate-Setup-0.9.4.exe">Windows (59 MB)</a>
+          <a class="btn ghost" href="/download/dictate_0.9.4_amd64.deb">Linux .deb</a>
+          <a class="btn ghost" href="/download/Dictate-0.9.4-x86_64.AppImage">AppImage</a>
+        </div>
+      </div>
+      <div class="pic"><span class="pill win">Dictate-Setup.exe</span>Beim ersten Start lädt es das Sprachmodell (640 MB).</div>
+    </li>
+    <li>
+      <div>
+        <h3>Am PC auf „Handy verbinden“ klicken</h3>
+        <p>Wähle „Eingebaut“ und dann „Tailscale-Konto“. Melde dich einmal im Browser an. Danach erscheint ein QR-Code.</p>
+        <p class="small">Tailscale ist ein kostenloser Dienst, der Handy und PC sicher miteinander verbindet. Deine Aufnahmen kann er nicht lesen. Es geht auch ohne Tailscale: <a href="/dictate/own-server/">mit einem eigenen Server (Headscale)</a>.</p>
+      </div>
+      <div class="pic"><span class="qr" role="img" aria-label="QR-Code"></span>Handy verbinden</div>
+    </li>
+    <li>
+      <div>
+        <h3>In der App „Code scannen“ antippen</h3>
+        <p>Halte die Kamera auf den QR-Code. Danach fragt die App nach vier Berechtigungen und erklärt jede.</p>
+      </div>
+      <div class="pic"><span class="pill">Code scannen</span>Brepper Dictate auf dem Handy</div>
+    </li>
+  </ol>
+  <div class="done"><span class="ok">✓</span><p><b>Fertig.</b> Tippe in ein Textfeld, zum Beispiel in WhatsApp. Die Blase erscheint neben der Tastatur: antippen, sprechen, noch einmal antippen.</p></div>
+
+  <section class="how">
+    <h2>So hängt es zusammen</h2>
+    <p class="lead">Das private Netz bringt Handy und PC zusammen. Deine Aufnahme geht verschlüsselt zum PC, der Text kommt zurück.</p>
+    <div class="tri" role="img" aria-label="Schaubild: Handy und PC melden sich im privaten Netz an. Die Aufnahme geht vom Handy zum PC, der Text zurück.">
+      <svg class="tri-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M17 80 L50 18"/><path d="M83 80 L50 18"/></svg>
+      <div class="tn tn-net"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18.5" r="2.5"/><circle cx="19" cy="18.5" r="2.5"/><path d="M10.8 7.2 6.3 16.3M13.2 7.2l4.5 9.1M7.5 18.5h9"/></svg><b>Privates Netz</b><small>Tailscale oder dein Headscale-Server</small></div>
+      <div class="tn tn-a"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><b>Dein Handy</b><small>nimmt auf</small></div>
+      <div class="flow"><div class="go"><span>Aufnahme, verschlüsselt</span><i></i></div><div class="back"><i></i><span>fertiger Text</span></div></div>
+      <div class="tn tn-b"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg><b>Dein PC</b><small>erkennt die Sprache</small></div>
+    </div>
+    <ul class="legend"><li><i class="dash"></i>Geräte finden sich</li><li><i class="solid"></i>Deine Daten</li></ul>
+    <div class="ways"><div class="way"><p class="eyebrow">Weg 1 · am einfachsten</p><h3>Tailscale-Konto</h3><p>Kostenlos, einmal im Browser anmelden. Tailscale verbindet dann Handy und PC. Im PC-Programm: „Eingebaut“ und „Tailscale-Konto“. Die Tailscale-App brauchst du auf dem Handy nicht.</p></div><div class="way"><p class="eyebrow">Weg 2 · ganz in eigener Hand</p><h3>Eigener Server mit Headscale</h3><p>Ein kleiner Mietserver (VPS), der dir gehört, verbindet Handy und PC. Auf Wunsch erkennt er auch die Sprache, dann muss kein PC laufen. Im PC-Programm: „Eingebaut“ und „Eigener Server“. <a href="/dictate/own-server/">Anleitung: eigener Server mit Headscale</a>. Wir richten ihn auf Wunsch auch ein: hello@brepper.com</p></div></div>
+  </section>
+
+  <section class="band" style="margin-top:44px">
+    <p class="eyebrow">Datenschutz</p>
+    <h2>Was mit deinen Daten passiert</h2>
+    <div class="route">
+      <div class="node">Dein Handy<small>nimmt auf</small></div>
+      <div class="wire"><span>verschlüsselt</span></div>
+      <div class="node">Dein PC<small>erkennt die Sprache</small></div>
+    </div>
+    <ul class="facts">
+      <li><b>Nur an deinen Rechner</b><span>Aufnahme und Text gehen an kein anderes Gerät.</span></li>
+      <li><b>Kein Konto bei uns</b><span>Wir sehen weder Stimme noch Text.</span></li>
+      <li><b>Passwörter bleiben tabu</b><span>Passwort- und Zahlenfelder liest die App nie.</span></li>
+    </ul>
+    <p class="small" style="margin-top:22px"><a href="/dictate/privacy/">Datenschutzerklärung im Wortlaut</a></p>
+  </section>
+
+  <h2>Wenn etwas nicht klappt</h2>
+  <details><summary>Windows warnt beim Installieren</summary><p>Das Programm ist noch nicht signiert. Wähle „Weitere Informationen“ und dann „Trotzdem ausführen“.</p></details>
+  <details><summary>Die Blase erscheint nicht</summary><p>Öffne die App. Oben steht, welche Berechtigung fehlt. Tippe sie an und erlaube sie.</p></details>
+  <details><summary>Die App erreicht den PC nicht</summary><p>Der PC muss eingeschaltet sein und Dictate muss laufen. Öffne am PC „Handy verbinden“, dort steht der Grund.</p></details>
+  <details><summary>Ich will kein Tailscale-Konto</summary><p>Dann verbinde Handy und PC über einen eigenen Server mit Headscale. <a href="/dictate/own-server/">Zur Anleitung</a></p></details>
+  <details><summary>Ich habe keinen PC, der immer läuft</summary><p>Dann nutze einen eigenen kleinen Server. Wir richten ihn auf Wunsch ein: hello@brepper.com</p></details>
+</main>
+<footer>
+  <span>© 2026 Remindily GmbH</span>
+  <a href="/dictate/privacy/">Datenschutz / Privacy</a>
+  <a href="/impressum/">Impressum</a>
+  <a href="mailto:hello@brepper.com">hello@brepper.com</a>
+</footer>
+</body>
+</html>

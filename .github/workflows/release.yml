@@ -1,0 +1,201 @@
+# Builds the installers and, for a v* tag, attaches them to a GitHub release.
+#   Windows: Dictate-Setup-<version>.exe  (Inno Setup, per user, no admin)
+#   Linux:   dictate_<version>_amd64.deb and Dictate-<version>-x86_64.AppImage (built on Ubuntu 22.04)
+#   macOS:   Dictate-<version>.dmg  (arm64, unsigned unless the signing secrets exist)
+# Every build runs `--selftest` (bundle complete, Parakeet model downloaded,
+# test sentence recognized). Manual runs build the artifacts without a release.
+# The feed job writes the update feed (latest.json, SHA256SUMS, SHA256SUMS.sig,
+# see docs/updates.md) for the Windows, .deb and AppImage builds, signed with
+# the UPDATE_SIGNING_KEY secret; the release carries it next to the installers.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      DICTATE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: dictatenet/go.mod
+          cache-dependency-path: dictatenet/go.sum
+      - name: dictate-net helper
+        shell: bash
+        working-directory: dictatenet
+        run: CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o ../bin/dictate-net.exe ./cmd/dictate-net
+      - name: Python packages
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r server/requirements-server.txt pyinstaller
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build bundle and installers
+        shell: pwsh
+        run: ./packaging/windows/build.ps1 -Version $env:DICTATE_VERSION -WithTest -Python (Get-Command python).Source
+      - name: Selftest of the bundle (downloads the Parakeet model)
+        shell: bash
+        run: packaging/dist/Dictate/Dictate.exe --selftest
+      - name: Install, selftest, uninstall (test variant)
+        shell: pwsh
+        run: >
+          ./packaging/windows/test-installer.ps1
+          -Setup "packaging/dist/Dictate-Test-Setup-$env:DICTATE_VERSION.exe"
+          -Scratch "$env:RUNNER_TEMP\dictate-test"
+          -ModelDir "$env:LOCALAPPDATA\Dictate\models\parakeet-primeline-onnx"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: packaging/dist/Dictate-Setup-*.exe
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      DICTATE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .deb and AppImage in ubuntu:22.04
+        run: |
+          mkdir -p packaging/dist/linux
+          docker run --rm -e DICTATE_VERSION -v "$PWD:/src:ro" -v "$PWD/packaging/dist/linux:/out" ubuntu:22.04 \
+            bash -c "sed 's/\r$//' /src/packaging/linux/build-deb.sh > /tmp/b.sh && bash /tmp/b.sh /src /out --appimage"
+          ls -la packaging/dist/linux
+      - name: Install into ubuntu:24.04 and run the selftest
+        run: |
+          docker run --rm -v "$PWD/packaging/dist/linux:/dist:ro" -v "$PWD/packaging/linux:/pkg:ro" ubuntu:24.04 \
+            bash -c "sed 's/\r$//' /pkg/test-deb.sh > /tmp/t.sh && bash /tmp/t.sh /dist/dictate_${DICTATE_VERSION}_amd64.deb /dist/Dictate-${DICTATE_VERSION}-x86_64.AppImage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            packaging/dist/linux/*.deb
+            packaging/dist/linux/*.AppImage
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: macos-latest   # macos-14 is no longer offered ("configuration not supported")
+    env:
+      DICTATE_VERSION: ${{ needs.version.outputs.version }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      # Signing/notarization run only when MACOS_SIGN_IDENTITY (and a notary
+      # profile set up in an earlier step) exist; see packaging/macos/build-macos.sh.
+      - name: Build app and dmg
+        run: PYTHON="$(which python)" bash packaging/macos/build-macos.sh "$DICTATE_VERSION"
+      - name: Selftest of the app (downloads the Parakeet model)
+        run: packaging/dist/Brepper\ Dictate.app/Contents/MacOS/Dictate --selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: packaging/dist/Dictate-*.dmg
+          if-no-files-found: error
+
+  feed:
+    needs: [version, windows, linux]
+    runs-on: ubuntu-latest
+    env:
+      DICTATE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: feed
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: feed
+      - name: latest.json and SHA256SUMS
+        working-directory: feed
+        run: |
+          V="$DICTATE_VERSION"
+          EXE="Dictate-Setup-$V.exe"; DEB="dictate_${V}_amd64.deb"; IMG="Dictate-$V-x86_64.AppImage"
+          ls -l "$EXE" "$DEB" "$IMG"
+          jq -n --arg v "$V" --arg w "$EXE" --arg d "$DEB" --arg a "$IMG" \
+            '{version: $v, notes: ("Dictate " + $v), files: {windows: $w, deb: $d, appimage: $a}}' > latest.json
+          sha256sum "$EXE" "$DEB" "$IMG" > SHA256SUMS
+          cat latest.json SHA256SUMS
+      - name: Sign SHA256SUMS
+        working-directory: feed
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then echo "::error::secret UPDATE_SIGNING_KEY is not set"; exit 1; fi
+          umask 077
+          KEY=$(mktemp)
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$KEY"
+          openssl pkeyutl -sign -inkey "$KEY" -rawin -in SHA256SUMS -out SHA256SUMS.sig
+          chmod 644 SHA256SUMS.sig
+      - name: Check the feed with the .deb helper and its built-in public key
+        run: DICTATE_UPDATE_VERIFY_ONLY=1 sh packaging/linux/dictate-update feed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feed
+          path: |
+            feed/latest.json
+            feed/SHA256SUMS
+            feed/SHA256SUMS.sig
+          if-no-files-found: error
+
+  release:
+    needs: [version, windows, linux, macos, feed]
+    # macOS is untested and optional: a failed or cancelled macOS build does not
+    # hold back the release, its .dmg is attached when it is there.
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v')
+      && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && needs.feed.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        run: cd artifacts && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

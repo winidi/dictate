@@ -1,0 +1,32 @@
+{
+	email {$ACME_EMAIL}
+	# no admin API on the network
+	admin off
+}
+
+{$DOMAIN} {
+	# Headscale's admin API, its docs and metrics are internal only. As handle
+	# blocks: a bare `respond` sorts after `handle` and would never run.
+	handle /api/* {
+		respond 404
+	}
+	handle /swagger* {
+		respond 404
+	}
+	handle /metrics* {
+		respond 404
+	}
+
+	# Anonymous registration (dictate-register).
+	handle /v1/* {
+		reverse_proxy dictate-register:8090
+	}
+
+	# Everything else: Tailscale control protocol (/key, /ts2021 upgrade),
+	# DERP relay (/derp upgrade), /health, /verify for DERP clients.
+	handle {
+		reverse_proxy headscale:8080
+	}
+
+	# [privacy] no access log (Caddy logs no requests unless "log" is set).
+}

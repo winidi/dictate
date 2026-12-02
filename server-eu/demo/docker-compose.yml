@@ -1,0 +1,14 @@
+# Dictate demo server for store reviewers. Separate from ~/dictate-net and from the websites.
+name: dictate-demo
+services:
+  server:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18100:8000"
+    volumes:
+      - data:/data
+    cpus: 4
+    mem_limit: 6g
+volumes:
+  data:

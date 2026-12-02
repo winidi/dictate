@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brepper Dictate ohne Tailscale – eigener Server mit Headscale</title>
+<meta name="description" content="Brepper Dictate funktioniert auch ohne Tailscale-Konto: So verbindest du Handy und PC über einen eigenen Headscale-Server.">
+<link rel="canonical" href="https://brepper.com/dictate/own-server/">
+<link rel="alternate" hreflang="de" href="https://brepper.com/dictate/own-server/">
+<link rel="alternate" hreflang="en" href="https://brepper.com/en/dictate/own-server/">
+<link rel="alternate" hreflang="x-default" href="https://brepper.com/en/dictate/own-server/">
+<meta name="theme-color" content="#10131c">
+<link rel="stylesheet" href="/style.css?v=5">
+</head>
+<body class="wide">
+<header class="top">
+  <a class="brand" href="/">Brepper Dictate</a>
+  <a href="/dictate/setup/">Einrichten</a>
+  <a href="/download/">Download</a>
+  <a href="/dictate/privacy/">Datenschutz</a>
+  <a class="lang" href="/en/dictate/own-server/" hreflang="en" lang="en">English</a>
+</header>
+<main>
+  <h1>Eigener Server statt Tailscale</h1>
+  <p class="lead">Dictate braucht ein privates Netz, das Handy und PC verbindet. Am einfachsten geht das mit einem kostenlosen Tailscale-Konto. Zwingend ist das nicht: Mit Headscale betreibst du dieses Netz auf einem Server, der dir gehört.</p>
+
+  <section class="card needs">
+    <h3>Für wen ist das?</h3>
+    <p>Für alle, die kein Konto bei einem Dienst anlegen wollen. Du solltest schon einmal einen Server über die Kommandozeile bedient haben. Wer das nicht will, nimmt den einfachen Weg mit dem Tailscale-Konto: <a href="/dictate/setup/">Dictate in drei Schritten einrichten</a>.</p>
+    <p class="small">Headscale ist freie Software. Sie macht dasselbe wie der Dienst von Tailscale: Sie macht deine Geräte miteinander bekannt. Deine Aufnahmen gehen danach verschlüsselt vom Handy zum PC.</p>
+  </section>
+
+  <h2>Das brauchst du</h2>
+  <ul>
+    <li>Einen kleinen Mietserver (VPS) mit Ubuntu oder Debian. 1 bis 2 GB Arbeitsspeicher reichen, das kostet etwa 3 bis 5 € im Monat.</li>
+    <li>Einen Namen für den Server, zum Beispiel <code>net.deine-domain.de</code>, der auf seine Adresse zeigt. Ohne Namen gibt es kein HTTPS, und ohne HTTPS verbinden sich die Geräte nicht.</li>
+    <li>Dictate auf dem PC und Brepper Dictate auf dem Handy.</li>
+    <li>Etwa eine Stunde Zeit.</li>
+  </ul>
+
+  <h2>Schritt 1: Headscale installieren</h2>
+  <p>Installiere Headscale nach der offiziellen Anleitung: <a href="https://headscale.net/stable/setup/install/official/" rel="noopener">headscale.net</a>. Trage in der Einstellungsdatei bei <code>server_url</code> deinen Namen mit <code>https://</code> ein und lass Headscale das Zertifikat holen (Let’s Encrypt).</p>
+  <p>Prüfe es im Browser: <code>https://dein-name/health</code> muss antworten.</p>
+
+  <h2>Schritt 2: Nutzer und zwei Schlüssel anlegen</h2>
+  <p>Auf dem Server:</p>
+<pre><code>sudo headscale users create ich
+sudo headscale preauthkeys create --user ich --expiration 1h
+sudo headscale preauthkeys create --user ich --reusable --expiration 168h</code></pre>
+  <p>Der erste Schlüssel ist für den PC, der zweite für das Handy. Der zweite gilt sieben Tage und für mehrere Handys.</p>
+  <p class="small">Je nach Headscale-Version verlangt <code>--user</code> den Namen oder die Nummer aus <code>headscale users list</code>.</p>
+
+  <h2>Schritt 3: Den PC verbinden</h2>
+  <ol>
+    <li>Öffne Dictate am PC und klicke auf „Handy verbinden“.</li>
+    <li>Wähle oben „Eingebaut“ und darunter „Eigener Server“.</li>
+    <li>Trage die Adresse deines Servers ein (<code>https://dein-name</code>), dazu den Schlüssel für den PC und den Schlüssel für das Handy.</li>
+    <li>Klicke auf „Verbinden“. Wenn alle drei Schritte grün sind, erscheint ein QR-Code.</li>
+  </ol>
+
+  <h2>Schritt 4: Das Handy verbinden</h2>
+  <p>Öffne Brepper Dictate, tippe auf „Code scannen“ und halte die Kamera auf den QR-Code. Das Handy tritt deinem Netz mit dem Schlüssel aus dem Code selbst bei. Die Tailscale-App brauchst du nicht.</p>
+
+  <h2>Gut zu wissen</h2>
+  <details><summary>Ein weiteres Handy nach mehr als sieben Tagen</summary><p>Der Schlüssel für das Handy ist dann abgelaufen. Lege auf dem Server einen neuen an und trage ihn am PC unter „Handy verbinden“ ein.</p></details>
+  <details><summary>Was sieht mein Server?</summary><p>Welche deiner Geräte im Netz sind und wann sie online waren. Aufnahmen und Texte sieht er nicht. Erreichen sich Handy und PC nicht direkt, leitet er die verschlüsselten Daten weiter, ohne sie lesen zu können.</p></details>
+  <details><summary>Muss mein PC trotzdem laufen?</summary><p>Ja. Der Server verbindet nur. Erkannt wird die Sprache auf deinem PC.</p></details>
+  <details><summary>Das ist mir zu viel</summary><p>Wir richten den Server auf Wunsch für dich ein: <a href="mailto:hello@brepper.com">hello@brepper.com</a></p></details>
+</main>
+<footer>
+  <span>© 2026 Remindily GmbH</span>
+  <a href="/dictate/privacy/">Datenschutz / Privacy</a>
+  <a href="/impressum/">Impressum</a>
+  <a href="mailto:hello@brepper.com">hello@brepper.com</a>
+</footer>
+</body>
+</html>

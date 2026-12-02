@@ -1,0 +1,11 @@
+# Scripts that run on Linux/macOS (and inside the Linux build container)
+# must keep LF line endings on a Windows checkout too.
+*.sh text eol=lf
+packaging/linux/* text eol=lf
+packaging/macos/* text eol=lf
+# The Go module, the server setup and the website are LF everywhere.
+dictatenet/** text=auto eol=lf
+server-eu/** text=auto eol=lf
+site/** text=auto eol=lf
+*.aar binary
+*.exe binary

@@ -1,0 +1,3 @@
+// SCALE TEST ONLY: no isolation (every device reaches every device).
+// Used to measure what autogroup:self costs. Never deploy this.
+{}

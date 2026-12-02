@@ -1,0 +1,82 @@
+# Dictate network, "European stack": Headscale (coordination + embedded DERP
+# relay + STUN) and dictate-register (anonymous accounts), one container
+# each. Local test and VPS use this same file; the VPS adds Caddy for TLS with
+# docker-compose.vps.yml. Settings come from .env (see .env.example).
+#
+#   local:  docker compose up -d            (ports on 127.0.0.1 only)
+#   VPS:    docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d
+#
+# Bootstrap once (creates the API key only dictate-register holds):
+#   ./bootstrap.sh   (or the two commands in README.md)
+
+name: dictate-eu
+
+services:
+  headscale:
+    image: headscale/headscale:${HEADSCALE_VERSION:-0.29.7}
+    command: serve
+    restart: unless-stopped
+    environment:
+      HEADSCALE_SERVER_URL: ${PUBLIC_URL:-http://127.0.0.1:18080}
+      HEADSCALE_DERP_SERVER_IPV4: ${PUBLIC_IPV4:-127.0.0.1}
+      HEADSCALE_DERP_SERVER_IPV6: ${PUBLIC_IPV6:-}
+      HEADSCALE_LOG_LEVEL: ${HEADSCALE_LOG_LEVEL:-info}
+    volumes:
+      - ./headscale/config.yaml:/etc/headscale/config.yaml:ro
+      - ./headscale/${POLICY_FILE:-policy.hujson}:/etc/headscale/policy.hujson:ro
+      - headscale-data:/var/lib/headscale     # named volume: keys + SQLite
+    ports:
+      # Control + DERP over HTTP(S). Local: loopback only. VPS: Caddy
+      # publishes 443 instead and this stays on loopback.
+      - "${BIND:-127.0.0.1}:${HS_PORT:-18080}:8080"
+      # STUN for NAT traversal (direct WireGuard paths).
+      - "${STUN_BIND:-127.0.0.1}:${STUN_PORT:-3478}:3478/udp"
+      # Metrics, loopback only (scale test, monitoring).
+      - "127.0.0.1:${METRICS_PORT:-19090}:9090"
+    read_only: true
+    tmpfs:
+      - /var/run/headscale
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "headscale", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: ${HS_MEM_LIMIT:-2g}
+    # 0 = no limit; the scale test sets 2 to mimic a 2-vCPU VPS
+    cpus: ${HS_CPUS:-0}
+
+  dictate-register:
+    build: ./register
+    image: dictate-register:local
+    restart: unless-stopped
+    depends_on: [headscale]
+    command:
+      - -listen=:8090
+      - -headscale=http://headscale:8080
+      - -api-key-file=/run/secrets/headscale_api_key
+      - -control-url=${PUBLIC_URL:-http://127.0.0.1:18080}
+      - -secret-file=/data/register.secret
+      - -trusted-proxy=${TRUSTED_PROXY:-}
+      - -rate-per-hour=${REG_RATE_PER_HOUR:-4}
+      - -rate-burst=${REG_RATE_BURST:-3}
+      - -global-per-hour=${REG_GLOBAL_PER_HOUR:-600}
+      - -max-users=${REG_MAX_USERS:-20000}
+    secrets: [headscale_api_key]
+    volumes:
+      - register-data:/data                   # only the HMAC secret
+    ports:
+      - "127.0.0.1:${REG_PORT:-18090}:8090"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+
+secrets:
+  headscale_api_key:
+    file: ./secrets/headscale_api_key
+
+volumes:
+  headscale-data:
+  register-data:

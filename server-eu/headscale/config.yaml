@@ -1,0 +1,117 @@
+# Headscale for the Dictate network ("European stack").
+#
+# The same file serves the local test and a VPS. What differs comes from the
+# environment (see docker-compose.yml and .env): Headscale reads
+# HEADSCALE_<KEY_WITH_UNDERSCORES> over any key here, e.g.
+#   HEADSCALE_SERVER_URL=https://net.example.eu
+#   HEADSCALE_DERP_SERVER_IPV4=203.0.113.10
+#
+# Privacy choices are marked [privacy].
+---
+# Public URL clients use. Local test: plain http on loopback (the phone gets
+# there through `adb reverse tcp:18080 tcp:18080`).
+server_url: http://127.0.0.1:18080
+listen_addr: 0.0.0.0:8080
+# Prometheus metrics: only inside the Docker network / published on loopback.
+metrics_listen_addr: 0.0.0.0:9090
+# gRPC remote control is not needed (the CLI runs inside the container).
+grpc_listen_addr: 127.0.0.1:50443
+grpc_allow_insecure: false
+# On the VPS Caddy terminates TLS in front of Headscale; it sits on the
+# compose network.
+trusted_proxies: []
+
+noise:
+  private_key_path: /var/lib/headscale/noise_private.key
+
+prefixes:
+  v4: 100.64.0.0/10
+  v6: fd7a:115c:a1e0::/48
+  allocation: sequential
+
+derp:
+  server:
+    # [privacy] Our own relay inside Headscale, and only ours: no packet and
+    # no metadata goes to Tailscale's DERP servers.
+    enabled: true
+    region_id: 900
+    region_code: "dictate-eu"
+    region_name: "Dictate EU"
+    verify_clients: true            # only registered nodes may use the relay
+    stun_listen_addr: "0.0.0.0:3478"
+    private_key_path: /var/lib/headscale/derp_server_private.key
+    automatically_add_embedded_derp_region: true
+    # Public addresses of the server (env on the VPS). Local test: loopback.
+    ipv4: 127.0.0.1
+    ipv6: ""
+  # [privacy] Tailscale's public DERP map is NOT loaded.
+  urls: []
+  paths: []
+  auto_update_enabled: false
+  update_frequency: 24h
+
+# [privacy] no call to GitHub for update checks; updates are our duty (README).
+disable_check_updates: true
+
+node:
+  expiry: 0                         # devices stay registered until removed
+  ephemeral:
+    inactivity_timeout: 30m         # only test nodes are ephemeral
+
+database:
+  type: sqlite
+  debug: false
+  gorm:
+    prepare_stmt: true
+    parameterized_queries: true
+    skip_err_record_not_found: true
+    slow_threshold: 1000
+  sqlite:
+    path: /var/lib/headscale/db.sqlite
+    write_ahead_log: true
+    wal_autocheckpoint: 1000
+
+# TLS: Caddy in front on the VPS (docker-compose.vps.yml). Headscale's own
+# ACME would also work (tls_letsencrypt_hostname); not used here.
+acme_url: https://acme-v02.api.letsencrypt.org/directory
+acme_email: ""
+tls_letsencrypt_hostname: ""
+tls_letsencrypt_cache_dir: /var/lib/headscale/cache
+tls_letsencrypt_challenge_type: HTTP-01
+tls_letsencrypt_listen: ":http"
+tls_cert_path: ""
+tls_key_path: ""
+
+log:
+  level: info
+  format: text
+
+policy:
+  # File mode: the policy cannot be changed through the API, so even the
+  # registration service's API key cannot open up the isolation.
+  mode: file
+  path: /etc/headscale/policy.hujson
+
+dns:
+  # MagicDNS names only for the user's own devices (they are the only peers
+  # in its map). [privacy] No nameservers pushed: the embedded Dictate nodes
+  # resolve only tailnet names and never act as a DNS resolver.
+  magic_dns: true
+  base_domain: dictate.internal
+  override_local_dns: false
+  nameservers:
+    global: []
+    split: {}
+  search_domains: []
+  extra_records: []
+
+unix_socket: /var/run/headscale/headscale.sock
+unix_socket_permission: "0770"
+
+# [privacy] nothing goes to Tailscale's log service.
+logtail:
+  enabled: false
+
+# Not needed by Dictate.
+taildrop:
+  enabled: false

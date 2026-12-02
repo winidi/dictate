@@ -1,0 +1,28 @@
+# Python packages for Dictate; install.sh and install.ps1 read this file.
+# Core: GUI, audio capture, hotkey listener + typing, HTTP client, arrays.
+PyQt6
+sounddevice
+pynput
+requests
+numpy
+# Local offline STT: sherpa-onnx runs Parakeet on the CPU, huggingface_hub
+# downloads the model (and the Gemma GGUF for "written text") on demand.
+sherpa-onnx==2.0.1   # 2.0.2 (2026-11-19) came without Linux x86_64 wheels; pin until a release has them
+soundfile
+huggingface_hub
+# "Connect phone": the Dictate server runs inside the app (FastAPI on
+# uvicorn, form uploads need python-multipart) and shows the setup code as
+# a QR code (qrcode, pure Python, drawn with Qt; no Pillow needed).
+fastapi
+uvicorn
+python-multipart
+qrcode
+# One-click updates check the Ed25519 signature of every download (updater.py).
+cryptography
+# Files a card links to (an invoice from Yorik) open in Brepper: pdfium draws
+# the PDF pages (viewer.py); wheels for Windows, macOS and Linux.
+pypdfium2
+# Linux/Wayland hotkeys read /dev/input directly. There is no wheel; the
+# package is built from source against the kernel headers, which is why
+# install.sh brings a C compiler (build-essential / base-devel).
+evdev; sys_platform == "linux"

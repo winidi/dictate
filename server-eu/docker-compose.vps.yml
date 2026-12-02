@@ -1,0 +1,37 @@
+# VPS overlay: Caddy terminates TLS (Let's Encrypt) on 443 and forwards to
+# Headscale (control, DERP relay over WebSocket/HTTP upgrade) and to
+# dictate-register (/v1/*). Headscale's admin API (/api, /swagger) is NOT
+# published: only dictate-register reaches it on the internal network.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [headscale, dictate-register]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"        # ACME HTTP-01 and redirect
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+  headscale:
+    ports: !override
+      - "127.0.0.1:18080:8080"           # local admin/debug only
+      - "${STUN_BIND:-0.0.0.0}:3478:3478/udp"
+      - "127.0.0.1:19090:9090"
+
+  dictate-register:
+    ports: !override []
+
+volumes:
+  caddy-data:
+  caddy-config:
