@@ -20,8 +20,9 @@ for _stream in ("stdout", "stderr"):
 
 import numpy as np
 from PyQt6 import sip
-from PyQt6.QtCore import QBuffer, QIODevice, QPoint, QRect, Qt, QObject, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QImage, QPainter, QPixmap
+from PyQt6.QtCore import QBuffer, QIODevice, QPoint, QRect, Qt, QObject, QTimer, QUrl, pyqtSignal
+from PyQt6.QtGui import (QAction, QColor, QCursor, QDesktopServices, QFont, QFontMetrics, QGuiApplication, QIcon,
+                         QImage, QPainter, QPixmap)
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog,
     QDialogButtonBox, QDoubleSpinBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
@@ -42,6 +43,7 @@ import i18n
 import phone_link
 import pie
 import polish
+import star_ask
 import store_consent
 import theme
 import updater
@@ -2232,6 +2234,7 @@ class MainWindow(QMainWindow):
         # The update gets a line of its own, so the header keeps its width.
         # Hidden, it takes no room (no empty row, no gap).
         v.addWidget(self.update_btn, 0, Qt.AlignmentFlag.AlignRight)
+        self._build_star_box(v)
 
         # A long info line wraps instead of widening the window (StatusLabel
         # for the status above it).
@@ -3811,6 +3814,73 @@ class MainWindow(QMainWindow):
         self.bridge.transcribed.emit(text, raw, mode_name)
         self._remember(text, raw, secs, ctx, mode_name)
 
+    # ------------------------------------------------------------------ a star on GitHub, asked once
+    def _build_star_box(self, v):
+        """One quiet line below the header, hidden until star_ask says so.
+        It never takes the focus: the dictation may be on its way into
+        another window."""
+        self.star_box = QFrame()
+        self.star_box.setObjectName("starBox")
+        self.star_box.setStyleSheet(theme.card_css("QFrame#starBox", theme.SIGNAL_SOFT))
+        self.star_box.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        box = QVBoxLayout(self.star_box)
+        sp = theme.SPACE
+        box.setContentsMargins(sp["l"], sp["m"], sp["l"], sp["m"])
+        box.setSpacing(sp["s"])
+        self.star_label = QLabel()
+        self.star_label.setWordWrap(True)
+        # Wraps instead of widening the main window.
+        self.star_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        box.addWidget(self.star_label)
+        row = QHBoxLayout()
+        row.setSpacing(sp["s"])
+        row.addStretch()
+        self.star_no_btn = QPushButton(tr("No thanks"))
+        self.star_later_btn = QPushButton(tr("Later"))
+        self.star_yes_btn = QPushButton(tr("Star on GitHub"))
+        self.star_yes_btn.setDefault(True)          # the green button
+        for b, choice in ((self.star_no_btn, "no"), (self.star_later_btn, "later"), (self.star_yes_btn, "star")):
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.clicked.connect(lambda _=False, c=choice: self._star_answer(c))
+            row.addWidget(b)
+        box.addLayout(row)
+        self.star_box.setVisible(False)
+        v.addWidget(self.star_box)
+        try:
+            if star_ask.visible():
+                self._show_star(notify=False)       # asked before the last quit, not answered yet
+        except Exception:
+            core.log.exception("star_ask")
+
+    def _count_for_star(self, text):
+        """After a dictation of this PC (GUI thread). Never in the way of
+        the dictation: any failure is only logged."""
+        try:
+            if star_ask.count(history.word_count(text)):
+                self._show_star(notify=True)
+        except Exception:
+            core.log.exception("star_ask")
+
+    def _show_star(self, notify):
+        again = star_ask.load()["state"] == star_ask.SHOWN_AGAIN
+        self.star_label.setText(tr("You have dictated more than {words} words with Brepper. Brepper is free and "
+                                   "open source; if you like it, a star on GitHub helps others find it.",
+                                   words=f"{star_ask.WORDS:,}".replace(",", "." if i18n.language() == "de" else ",")))
+        self.star_later_btn.setVisible(not again)   # the second time is the last
+        self.star_box.setVisible(True)
+        if notify:
+            self.on_notify(tr("Enjoying Brepper? A star on GitHub helps others find it. See the main window."),
+                           "normal", 8000)
+
+    def _star_answer(self, choice):
+        try:
+            star_ask.answer(choice)
+            if choice == "star":
+                QDesktopServices.openUrl(QUrl(star_ask.URL))
+        except Exception:
+            core.log.exception("star_ask")
+        self.star_box.setVisible(False)
+
     def _remember(self, text, raw, secs, ctx, mode_name):
         """Add the dictation to the history (worker thread; a full disk must
         not cost the dictation, which is already on its way)."""
@@ -3894,6 +3964,8 @@ class MainWindow(QMainWindow):
         self._history_win.activateWindow()
 
     def on_transcribed(self, text, raw="", mode_name=""):
+        if text:
+            QTimer.singleShot(0, lambda t=text: self._count_for_star(t))   # after the text is on its way
         target, self._answer_target = self._answer_target, None
         if text and target is not None and not target.gone:
             # Dictated into an answer window: the words go into its follow-up field,

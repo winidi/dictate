@@ -1262,4 +1262,11 @@ DE = {
         "Angehakte Teile laufen auf dem Arbeitsplatz, die anderen auf diesem Computer.",
     "The server lists models but does not answer a request: {err}":
         "Der Server listet Modelle, beantwortet aber keine Anfrage: {err}",
+    # A star on GitHub, asked once (star_ask.py)
+    "You have dictated more than {words} words with Brepper. Brepper is free and open source; if you like it, a star on GitHub helps others find it.":
+        "Du hast mit Brepper schon mehr als {words} Wörter diktiert. Brepper ist kostenlos und Open Source; wenn es dir gefällt, hilft ein Stern auf GitHub anderen, es zu finden.",
+    "Enjoying Brepper? A star on GitHub helps others find it. See the main window.":
+        "Gefällt dir Brepper? Ein Stern auf GitHub hilft anderen, es zu finden. Mehr im Hauptfenster.",
+    "Star on GitHub": "Stern auf GitHub geben",
+    "No thanks": "Nein danke",
 }

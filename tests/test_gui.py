@@ -108,6 +108,7 @@ def app():
 def window(app, monkeypatch, tmp_path):
     monkeypatch.setattr(history, "HISTORY_PATH", tmp_path / "history.jsonl")
     monkeypatch.setattr(gui.conversations, "PATH", tmp_path / "conversations.json")
+    monkeypatch.setattr(gui.star_ask, "PATH", tmp_path / "star_ask.json")
     cfg = dict(core.DEFAULT_CONFIG, mode="toggle", threshold=0.0, provider="groq", api_key="gsk_x")
     monkeypatch.setattr(core, "load_config", lambda: dict(cfg))
     monkeypatch.setattr(core, "save_config", lambda c: None)
@@ -1877,3 +1878,104 @@ def test_a_kept_question_goes_back_into_the_field_on_an_error_or_when_asked(wind
     finally:
         gate.set()
         win.close()
+
+
+# --- a star on GitHub, asked once (star_ask.py) ---------------------------------------------
+def _almost_due(path):
+    """999 words on an earlier day: the next dictation today brings the line."""
+    path.write_text('{"words": 999, "days": ["2000-01-01"], "state": ""}')
+
+
+def test_star_line_hidden_on_a_fresh_install(window, app):
+    assert not window.star_box.isVisibleTo(window)
+    window.on_transcribed("eins zwei drei")
+    app.processEvents()
+    assert not window.star_box.isVisibleTo(window)
+    assert gui.star_ask.load()["words"] == 3
+
+
+def test_star_line_comes_up_once_and_the_dictation_still_goes_out(window, app, monkeypatch):
+    _almost_due(gui.star_ask.PATH)
+    notes = []
+    monkeypatch.setattr(window, "on_notify", lambda *a: notes.append(a))
+    width = window.minimumSizeHint().width()
+    window.on_transcribed("Das ist ein Test")
+    assert wait_for(lambda: window.typed == ["Das ist ein Test"], app)
+    assert wait_for(lambda: window.star_box.isVisibleTo(window), app)
+    assert len(notes) == 1
+    assert window.star_later_btn.isVisibleTo(window)
+    assert "1" in window.star_label.text() and "000" in window.star_label.text()
+    assert window.minimumSizeHint().width() <= width          # the line wraps, the window keeps its width
+    for b in (window.star_yes_btn, window.star_later_btn, window.star_no_btn):
+        assert b.focusPolicy() == gui.Qt.FocusPolicy.NoFocus  # never takes the focus from the dictation
+    # More dictations: no second notification.
+    for _ in range(5):
+        window.on_transcribed("noch ein paar Worte")
+        app.processEvents()
+    assert len(notes) == 1
+
+
+def test_star_button_opens_github_and_ends_it(window, app, monkeypatch):
+    _almost_due(gui.star_ask.PATH)
+    opened = []
+    monkeypatch.setattr(gui.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    monkeypatch.setattr(window, "on_notify", lambda *a: None)
+    window.on_transcribed("eins")
+    assert wait_for(lambda: window.star_box.isVisibleTo(window), app)
+    window.star_yes_btn.click()
+    assert opened == ["https://github.com/winidi/brepper-dictate"]
+    assert not window.star_box.isVisibleTo(window)
+    assert gui.star_ask.load()["state"] == gui.star_ask.DONE
+
+
+@pytest.mark.parametrize("button,state", [("star_no_btn", "done"), ("star_later_btn", "later")])
+def test_star_no_and_later(window, app, monkeypatch, button, state):
+    _almost_due(gui.star_ask.PATH)
+    opened = []
+    monkeypatch.setattr(gui.QDesktopServices, "openUrl", lambda url: opened.append(url))
+    monkeypatch.setattr(window, "on_notify", lambda *a: None)
+    window.on_transcribed("eins")
+    assert wait_for(lambda: window.star_box.isVisibleTo(window), app)
+    getattr(window, button).click()
+    assert not window.star_box.isVisibleTo(window) and opened == []
+    assert gui.star_ask.load()["state"] == state
+
+
+def test_star_line_back_after_a_restart_without_a_notification(app, monkeypatch, tmp_path):
+    path = tmp_path / "star_ask.json"
+    path.write_text('{"words": 1200, "days": ["2000-01-01", "2000-01-02"], "state": "shown"}')
+    monkeypatch.setattr(gui.star_ask, "PATH", path)
+    monkeypatch.setattr(history, "HISTORY_PATH", tmp_path / "history.jsonl")
+    monkeypatch.setattr(gui.conversations, "PATH", tmp_path / "conversations.json")
+    cfg = dict(core.DEFAULT_CONFIG, mode="toggle", threshold=0.0, provider="groq", api_key="gsk_x")
+    monkeypatch.setattr(core, "load_config", lambda: dict(cfg))
+    monkeypatch.setattr(core, "save_config", lambda c: None)
+    monkeypatch.setattr(gui, "_make_listener", lambda *a, **kw: FakeListener())
+    notes = []
+    monkeypatch.setattr(gui.MainWindow, "on_notify", lambda self, *a: notes.append(a))
+    win = gui.MainWindow()
+    try:
+        assert win.star_box.isVisibleTo(win) and win.star_later_btn.isVisibleTo(win)
+        assert notes == []
+    finally:
+        win.hide()
+
+
+def test_star_second_time_has_no_later(window, app, monkeypatch):
+    gui.star_ask.PATH.write_text('{"words": 4990, "days": ["2000-01-01", "2000-01-02"], "state": "later"}')
+    monkeypatch.setattr(window, "on_notify", lambda *a: None)
+    window.on_transcribed("eins zwei drei vier fünf sechs sieben acht neun zehn")
+    assert wait_for(lambda: window.star_box.isVisibleTo(window), app)
+    assert not window.star_later_btn.isVisibleTo(window)
+
+
+def test_star_failure_never_touches_the_dictation(window, app, monkeypatch):
+    def boom(*a, **kw):
+        raise RuntimeError("broken")
+    monkeypatch.setattr(gui.star_ask, "count", boom)
+    window.on_transcribed("Das kommt trotzdem an")
+    assert wait_for(lambda: window.typed == ["Das kommt trotzdem an"], app)
+    for _ in range(3):
+        app.processEvents()
+    assert not window.star_box.isVisibleTo(window)
+    assert window.status_label.text() == gui.tr("Ready")
