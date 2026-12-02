@@ -10,10 +10,10 @@ Offline voice dictation for Windows and Linux that types, writes emails, transla
 or asks your own AI agent about the windows you point at.
 
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-15181e)](#download)
-[![Latest release](https://img.shields.io/github/v/release/winidi/brepper?color=1d7f55)](https://github.com/winidi/brepper/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/winidi/brepper?color=1d7f55)](https://github.com/winidi/brepper-dictate/releases/latest)
 [![Speech recognition: local](https://img.shields.io/badge/speech-on%20your%20CPU-5b6370)](#private-by-design)
 
-[Download](#download) · [Website](https://brepper.com) · [Guide](docs/guide.md) · [Releases](https://github.com/winidi/brepper/releases)
+[Download](#download) · [Website](https://brepper.com) · [Guide](docs/guide.md) · [Releases](https://github.com/winidi/brepper-dictate/releases)
 
 <img src="docs/media/circle.gif" width="640" alt="Hold Ctrl, point at Email in the circle, speak, let go: a finished email appears in Gmail">
 
@@ -27,9 +27,9 @@ Brepper is an open-source alternative to cloud dictation apps like Wispr Flow. Y
 
 | System | File | |
 |---|---|---|
-| **Windows 10 / 11** | [`Dictate-Setup-<version>.exe`](https://github.com/winidi/brepper/releases/latest) | Installs for your user, no admin rights |
-| **Ubuntu, Debian, Mint** (22.04 / 12 / 21 or newer) | [`dictate_<version>_amd64.deb`](https://github.com/winidi/brepper/releases/latest) | Best on an X11 session, see [Requirements](#requirements) |
-| **Other Linux** | [`Dictate-<version>-x86_64.AppImage`](https://github.com/winidi/brepper/releases/latest) | `chmod +x` and start it |
+| **Windows 10 / 11** | [`Dictate-Setup-<version>.exe`](https://github.com/winidi/brepper-dictate/releases/latest) | Installs for your user, no admin rights |
+| **Ubuntu, Debian, Mint** (22.04 / 12 / 21 or newer) | [`dictate_<version>_amd64.deb`](https://github.com/winidi/brepper-dictate/releases/latest) | Best on an X11 session, see [Requirements](#requirements) |
+| **Other Linux** | [`Dictate-<version>-x86_64.AppImage`](https://github.com/winidi/brepper-dictate/releases/latest) | `chmod +x` and start it |
 | **Android** | [Google Play](https://play.google.com/store/apps/details?id=com.brepper.dictate) | Dictates through your own PC, see [below](#your-phone-dictates-through-your-pc) |
 | **macOS** | coming soon | |
 
@@ -100,8 +100,8 @@ Something not working? The [guide](docs/guide.md) covers every setting, [Wayland
 ## Build from source
 
 ```bash
-git clone https://github.com/winidi/brepper.git
-cd brepper
+git clone https://github.com/winidi/brepper-dictate.git
+cd brepper-dictate
 ./install.sh          # Linux; on Windows: powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
@@ -109,7 +109,7 @@ Details, installers and the tests: [docs/guide.md](docs/guide.md#from-source-lin
 
 ## Contributing
 
-Bug reports and ideas are welcome as [issues](https://github.com/winidi/brepper/issues). Planning a pull request? Open an issue first so we can talk it through.
+Bug reports and ideas are welcome as [issues](https://github.com/winidi/brepper-dictate/issues). Planning a pull request? Open an issue first so we can talk it through.
 
 **Want Brepper for your team, on your own server?** Write to hello@brepper.com.
 

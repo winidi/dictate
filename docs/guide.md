@@ -32,7 +32,7 @@ For the short version, see the [README](../README.md).
 
 ### Download and double-click (recommended)
 
-Take the file for your system from the [Releases](https://github.com/winidi/brepper/releases) page. Python is not needed, nothing else has to be installed first:
+Take the file for your system from the [Releases](https://github.com/winidi/brepper-dictate/releases) page. Python is not needed, nothing else has to be installed first:
 
 - **Windows 10/11:** `Dictate-Setup-<version>.exe`. Double-click, choose autostart and a desktop icon if you like, done. No admin rights: Dictate goes to `%LOCALAPPDATA%\Programs\Dictate` for your user only, with a Start Menu entry and an uninstaller (*Settings → Apps*). The installer is not signed yet, so Windows may say *"Windows protected your PC"*: click *More info → Run anyway*. Settings and models stay in the same folders as with `install.ps1`, so a script install keeps everything; the installer replaces its Start Menu (and Startup) shortcut, and the old folder can be deleted afterwards.
 - **Ubuntu, Debian, Linux Mint (22.04 / 12 / 21 or newer):** `dictate_<version>_amd64.deb`. Double-click to open it in the software installer, or `sudo apt install ./dictate_<version>_amd64.deb`. It pulls in PortAudio and the typing tools (`xdotool`, `xclip`, `wtype`, `ydotool`). On Wayland the first start asks once for permission to read the hotkey (group `input`, your password); log out and back in afterwards.
@@ -46,8 +46,8 @@ To build the installers yourself: `packaging/windows/build.ps1` (PyInstaller + I
 ### From source: Linux
 
 ```bash
-git clone https://github.com/winidi/brepper.git
-cd brepper
+git clone https://github.com/winidi/brepper-dictate.git
+cd brepper-dictate
 ./install.sh
 ```
 
@@ -67,8 +67,8 @@ If the installer added you to the `input` group you must log out and back in for
 Install Python 3.10+ from [python.org](https://www.python.org/downloads/windows/) (tick *Add python.exe to PATH*), then in PowerShell:
 
 ```powershell
-git clone https://github.com/winidi/brepper.git
-cd brepper
+git clone https://github.com/winidi/brepper-dictate.git
+cd brepper-dictate
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 

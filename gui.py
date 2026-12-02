@@ -832,7 +832,7 @@ class SettingsDialog(QDialog):
         """Who made it and under which license: the AGPL's Appropriate Legal
         Notices. A version changed by someone else says "Based on Brepper by
         Dirk Winiecki" here instead (LICENSE, additional terms)."""
-        repo = "https://github.com/winidi/brepper"
+        repo = "https://github.com/winidi/brepper-dictate"
 
         def link(url, text):
             return f'<a href="{url}" style="color: {theme.SIGNAL}; text-decoration: none;">{text}</a>'
