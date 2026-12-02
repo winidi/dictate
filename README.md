@@ -78,7 +78,7 @@ Click a slice and the circle folds into a small pill, so you can click through w
 
 The [Android app](https://play.google.com/store/apps/details?id=com.brepper.dictate) sends your voice to **your own PC**, which recognizes it and sends the text back. Your phone carries no model and no cloud account.
 
-Pairing is one QR code. The connection is end-to-end encrypted (WireGuard) and goes directly from phone to PC wherever it can, also over mobile data. The small service that introduces the two devices cannot read what you say. You can also use your own Tailscale or Headscale network. Your phone can ask your agents on the PC too.
+Pairing is one QR code. The connection is end-to-end encrypted (WireGuard) and goes directly from phone to PC wherever it can, also over mobile data. The small service that introduces the two devices cannot read what you say. You can also use your own Tailscale or Headscale network.
 
 ## Private by design
 
