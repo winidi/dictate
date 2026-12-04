@@ -119,13 +119,115 @@ DE = {
     "Bot": "Bot",
     "Bot URL:": "Bot-URL:",
     "Ask your bot": "Frag deinen Bot",
+    "No internet connection. Claude Code needs one; ask again once you are online, or ask your local bot.":
+        "Keine Internetverbindung. Claude Code braucht eine; frag noch einmal, sobald du online bist, oder frag "
+        "deinen lokalen Bot.",
     "Ask Claude": "Frag Claude",
     "Local": "Lokal",
+    "Server": "Server",
+    "\"Ask your bot\" shows in the circle once an agent is set up: Hermes, Claude Code, Pi or any OpenAI-compatible server.":
+        "„Frag deinen Bot“ erscheint im Kreis, sobald ein Agent eingerichtet ist: Hermes, Claude Code, Pi oder ein "
+        "beliebiger OpenAI-kompatibler Server.",
+    "Set up an agent": "Agent einrichten",
+    "On this computer":
+        "Auf diesem PC",
+    "Looking for agents on this computer…":
+        "Suche nach Agenten auf diesem PC …",
+    "Look again":
+        "Erneut suchen",
+    "Claude Code is not installed yet. To use it, paste this into {shell}, then type claude there once to sign in with your Claude account:":
+        "Claude Code ist noch nicht installiert. Dafür das hier in {shell} einfügen, dann dort einmal claude eingeben und mit deinem Claude-Konto anmelden:",
+    "{name} runs at {url}, but wants a key: enter it below.":
+        "{name} läuft unter {url}, braucht aber einen Schlüssel: unten eintragen.",
+    "{name} runs at {url}.":
+        "{name} läuft unter {url}.",
+    "Found here:":
+        "Hier gefunden:",
+    "No agent found on this computer. Enter one below, or install Claude Code.":
+        "Auf diesem PC wurde kein Agent gefunden. Trag unten einen ein oder installiere Claude Code.",
+    "Set up agent and circle…":
+        "Agent und Kreis einrichten …",
+    "{name} is installed.":
+        "{name} ist installiert.",
+    "Use it":
+        "Verwenden",
+    "In use":
+        "Wird verwendet",
+    "Set up agent and circle now (about two minutes)":
+        "Agent und Kreis jetzt einrichten (etwa zwei Minuten)",
+    "Not now: dictate as spoken":
+        "Jetzt nicht: wörtlich diktieren",
+    "Dictating works. Brepper can do more while you hold the key:":
+        "Diktieren klappt. Brepper kann mehr, während du die Taste hältst:",
+    "• Ask your own agent (Claude Code, Hermes, Pi, Ollama …) about the windows you double-click.\n• Turn what you say into written text, an email or English.\n• Choose what sits on the circle, up to eight places.":
+        "• Deinen eigenen Agenten fragen (Claude Code, Hermes, Pi, Ollama …), zu den Fenstern, die du doppelklickst.\n• Aus dem Gesagten Schrifttext, eine E-Mail oder Englisch machen.\n• Selbst bestimmen, was im Kreis liegt, bis zu acht Plätze.",
+    "Later any time: \"Set up agent and circle…\" in the tray menu.":
+        "Später jederzeit: „Agent und Kreis einrichten …“ im Menü des Tray-Symbols.",
+    "More, if you like":
+        "Mehr, wenn du willst",
+    "Talk to your agent (optional)":
+        "Mit deinem Agenten sprechen (optional)",
+    "Your circle":
+        "Dein Kreis",
+    "\"Ask your bot\" in the circle sends what you say, with the windows you double-click, to your own agent. Brepper has looked for agents on this computer: pick one with \"Use it\", or install Claude Code. Several at once is fine: the circle then lets you pick. Nothing to use? Just go on with Next.":
+        "„Frag deinen Bot“ im Kreis schickt, was du sagst, mit den Fenstern, die du doppelklickst, an deinen eigenen Agenten. Brepper hat auf diesem PC nach Agenten gesucht: Wähle einen mit „Verwenden“ oder installiere Claude Code. Mehrere gleichzeitig gehen auch, dann wählst du im Kreis. Nichts dabei? Dann einfach auf „Weiter“.",
+    "Email, English, short message and your own modes need a small language model. Brepper can download one (Gemma 4) or use the Ollama or LM Studio you already run. Without one, the text stays as spoken: just go on with Next.":
+        "E-Mail, Englisch, Kurznachricht und eigene Modi brauchen ein kleines Sprachmodell. Brepper kann eins laden (Gemma 4) oder dein laufendes Ollama oder LM Studio nutzen. Ohne Modell bleibt der Text wörtlich: dann einfach auf „Weiter“.",
+    "Pick how many places the circle has (4, 6 or 8) and drag entries onto them. \"Ask your bot\" goes on the left by itself once an agent is set up. Everything here can be changed later under Settings > Circle.":
+        "Wähle, wie viele Plätze der Kreis hat (4, 6 oder 8), und zieh Einträge darauf. „Frag deinen Bot“ landet von selbst links, sobald ein Agent eingerichtet ist. Alles hier lässt sich später unter Einstellungen > Kreis ändern.",
+    "Written-text model":
+        "Schreibhilfe-Modell",
+    "Choose on the circle, like \"Ask your bot\"":
+        "Im Kreis wählen, wie bei „Frag deinen Bot“",
+    "My entry":
+        "Mein Eintrag",
+    "+ Own entry":
+        "+ Eigener Eintrag",
+    "Name:":
+        "Name:",
+    "What should happen to your words? E.g. \"Rewrite this as a formal letter.\" or \"Put this on my to-do list.\"":
+        "Was soll mit deinen Worten passieren? Z. B. „Schreib das als formellen Brief.“ oder „Setz das auf meine To-do-Liste.“",
+    "Instructions:":
+        "Anweisung:",
+    "Goes to:":
+        "Geht an:",
+    "Answer window (Insert, follow-ups)":
+        "Antwortfenster (Einfügen, Nachfragen)",
+    "Typed straight in where the cursor is":
+        "Direkt an der Schreibmarke eintippen",
+    "Answer:":
+        "Antwort:",
+    "Remove this entry":
+        "Diesen Eintrag entfernen",
+    "Translates what you said into {language}, with the written-text model.":
+        "Übersetzt das Gesagte auf {language}, mit dem Schreibhilfe-Modell.",
+    "Your bot (Hermes, Ollama …)":
+        "Dein Bot (Hermes, Ollama …)",
+    "Click an entry to see what it does. Your own entries can go to the written-text model or to one of your agents.":
+        "Klick auf einen Eintrag, um zu sehen, was er tut. Eigene Einträge können an das Schreibhilfe-Modell oder an einen deiner Agenten gehen.",
+    "empty answer":
+        "leere Antwort",
+    "{agent} (not set up)":
+        "{agent} (nicht eingerichtet)",
+    "Typed as spoken: {agent} did not answer ({err})":
+        "Wörtlich getippt: {agent} hat nicht geantwortet ({err})",
+    "Tidies what you said into written text (punctuation, no filler words), with the written-text model.":
+        "Macht aus dem Gesagten sauberen Schrifttext (Satzzeichen, ohne Füllwörter), mit dem Schreibhilfe-Modell.",
+    "Asks your agent: what you say, with the windows you double-click. The answer shows in a window at the pointer. Set up agents on the Bot page.":
+        "Fragt deinen Agenten: was du sagst, mit den Fenstern, die du doppelklickst. Die Antwort erscheint in einem Fenster am Mauszeiger. Agenten richtest du auf der Seite „Bot“ ein.",
+    "Asks your agent without a picture of the window: for \"put this on my list\" and the like.":
+        "Fragt deinen Agenten ohne Bild des Fensters: für „setz das auf meine Liste“ und Ähnliches.",
+    "Not on the circle yet: drag it onto a place above, or choose more places.":
+        "Noch nicht im Kreis: zieh ihn oben auf einen Platz, oder wähle mehr Plätze.",
+    "Ask with picture": "Fragen mit Bild",
+    "Ask without picture": "Fragen ohne Bild",
+    "Places:": "Plätze:",
+    "{n} places": "{n} Plätze",
     "Claude Code on this computer": "Claude Code auf diesem PC",
-    "\"Ask Claude\" in the circle: your own Claude Code, with your Claude login":
-        "„Frag Claude“ im Kreis: dein eigenes Claude Code, mit deiner Claude-Anmeldung",
-    "A second bot next to the one above, for when you want it: Brepper starts the program\nclaude on this computer for each question, with your own login (Pro, Max). It gets\nthe same window context, web search, and the tools in {file}.\nPlace it in the circle under Circle.":
-        "Ein zweiter Bot neben dem oben, wenn du ihn willst: Brepper startet für jede Frage das\nProgramm claude auf diesem PC, mit deiner eigenen Anmeldung (Pro, Max). Es bekommt\ndenselben Fensterinhalt, die Websuche und die Werkzeuge aus {file}.\nAuf einen Platz im Kreis legst du es unter Kreis.",
+    "Claude Code in \"Ask your bot\": your own Claude Code, with your Claude login":
+        "Claude Code in „Frag deinen Bot“: dein eigenes Claude Code, mit deiner Claude-Anmeldung",
+    "A second bot next to the one above, for when you want it: Brepper starts the program\nclaude on this computer for each question, with your own login (Pro, Max). It gets\nthe same window context, web search, and the tools in {file}.\nIt shows in \"Ask your bot\" in the circle.":
+        "Ein zweiter Bot neben dem oben, wenn du ihn willst: Brepper startet für jede Frage das\nProgramm claude auf diesem PC, mit deiner eigenen Anmeldung (Pro, Max). Es bekommt\ndenselben Fensterinhalt, die Websuche und die Werkzeuge aus {file}.\nEs erscheint im Kreis unter „Frag deinen Bot“.",
     "Use my own Claude setup: my connectors (e.g. Gmail), skills and settings":
         "Mein eigenes Claude nutzen: meine Verbindungen (z. B. Gmail), Skills und Einstellungen",
     "Claude then brings what you set up for it: the connectors you added at claude.ai\n(Gmail, Calendar, Drive …), your own MCP servers and skills. So \"answer this email\"\ncan draft the answer. It answers a little slower, as it has more to read.\nEach tool asks once in the answer window (Allow once / Always allow). It still\ncannot change files or run programs on this computer.":
@@ -163,10 +265,10 @@ DE = {
         "Profil {profile} ist angelegt: eigener Schlüssel, dein Modell, nur seine eigenen Sachen. Hermes einmal neu starten (hermes gateway restart), damit es dafür antwortet.",
     "Ask Pi": "Frag Pi",
     "Pi on this computer": "Pi auf diesem PC",
-    "\"Ask Pi\" in the circle: your own Pi (pi.dev), with the model you set up for it":
-        "„Frag Pi“ im Kreis: dein eigenes Pi (pi.dev), mit dem Modell, das du dort eingerichtet hast",
-    "Brepper starts the program pi on this computer for each question, with the model\nyou set up in Pi (a subscription, an API key or a model on this computer). It gets\nthe same window context. Place it in the circle under Circle.":
-        "Brepper startet für jede Frage das Programm pi auf diesem PC, mit dem Modell, das du\nin Pi eingerichtet hast (Abo, API-Schlüssel oder ein Modell auf diesem PC). Es bekommt\ndenselben Fensterinhalt. Auf einen Platz im Kreis legst du es unter Kreis.",
+    "Pi in \"Ask your bot\": your own Pi (pi.dev), with the model you set up for it":
+        "Pi in „Frag deinen Bot“: dein eigenes Pi (pi.dev), mit dem Modell, das du dort eingerichtet hast",
+    "Brepper starts the program pi on this computer for each question, with the model\nyou set up in Pi (a subscription, an API key or a model on this computer). It gets\nthe same window context. It shows in \"Ask your bot\" in the circle.":
+        "Brepper startet für jede Frage das Programm pi auf diesem PC, mit dem Modell, das du\nin Pi eingerichtet hast (Abo, API-Schlüssel oder ein Modell auf diesem PC). Es bekommt\ndenselben Fensterinhalt. Es erscheint im Kreis unter „Frag deinen Bot“.",
     "Use my own Pi setup: my extensions, skills and MCP servers":
         "Mein eigenes Pi nutzen: meine Erweiterungen, Skills und MCP-Server",
     "Pi then brings what you set up for it, so it can reach your mail or calendar.\nPi does not ask before it uses a tool. It still cannot change files or run\nprograms on this computer.":
@@ -177,8 +279,6 @@ DE = {
     "Pi model:": "Pi-Modell:",
     "Pi is not installed on this computer. Install it from pi.dev, set up a model once by typing pi in a terminal, then open these settings again.":
         "Pi ist auf diesem PC nicht installiert. Installieren über pi.dev, einmal im Terminal pi eingeben und ein Modell einrichten, dann diese Einstellungen neu öffnen.",
-    "Claude Code is not installed on this computer. Install it from claude.com/claude-code, sign in once by typing claude in a terminal, then open these settings again.":
-        "Claude Code ist auf diesem PC nicht installiert. Installieren über claude.com/claude-code, einmal im Terminal claude eingeben und anmelden, dann diese Einstellungen neu öffnen.",
     "Also send a picture of the window (the bot needs a model that reads images)":
         "Auch ein Bild des Fensters senden (der Bot braucht ein Modell, das Bilder liest)",
     "Taken when the hotkey goes down, sent only with \"Ask your bot\".\n"
@@ -985,8 +1085,8 @@ DE = {
     "The Dictate server did not start.": "Der Dictate-Server ist nicht gestartet.",
     "Name of the phone:": "Name des Handys:",
     "Phone": "Handy",
-    "Scan this with the phone's camera\nto open Tailscale in the Play Store.":
-        "Mit der Handykamera scannen,\num Tailscale im Play Store zu öffnen.",
+    "Scan this with the phone's camera\nto open {app} in the Play Store.":
+        "Mit der Handykamera scannen,\num {app} im Play Store zu öffnen.",
     "Play Store": "Play Store",
     "Install the app <b>Tailscale</b> from the {play} and sign in with the <b>same account</b> as "
     "on this PC: <b>{account}</b>":
@@ -1016,11 +1116,11 @@ DE = {
     "Phone access is not working right now. Open \"Connect phone\" to see why.":
         "Der Handyzugang funktioniert gerade nicht. Öffne „Handy verbinden“, um zu sehen, warum.",
     # --- Connect phone: built-in network (phone_dialog.py, net_helper.py) -------
-    "Connection:": "Verbindung:",
+    "How should the phone reach this PC? Choose one:": "Wie soll das Handy diesen PC erreichen? Wähle eins:",
     "Tailscale app on this PC and the phone": "Tailscale-App auf diesem PC und dem Handy",
     "Tailscale account, without the app (sign in once in the browser)":
         "Tailscale-Konto, ohne App (einmal im Browser anmelden)",
-    "Own server (Headscale)": "Eigener Server (Headscale)",
+    "Own server (Headscale), for example your own VPS": "Eigener Server (Headscale), zum Beispiel dein eigener VPS",
     "Network": "Netzwerk",
     "Switching …": "Wechsle …",
     "Dictate test network: server in Germany, no account": "Dictate-Testnetz: Server in Deutschland, ohne Konto",
@@ -1131,10 +1231,18 @@ DE = {
     # --- Guided set-up on first start ----------------------------------------
     "Brepper Dictate — Set up": "Brepper Dictate — Einrichtung",
     "Later": "Später",
+    "Set up later": "Später einrichten",
+    "Also use this model for written text (Email, English, Verbatim …)":
+        "Dieses Modell auch für Schrifttext nutzen (E-Mail, Englisch, Wörtlich …)",
+    "The modes of the circle then go to the same server as \"Ask your bot\";\n"
+    "nothing has to be downloaded. Off: only \"Ask your bot\" uses it.\n"
+    "Hermes is an agent: written text through it is slower than through a plain model server.":
+        "Die Modi im Kreis gehen dann an denselben Server wie „Frag deinen Bot“;\n"
+        "es muss nichts heruntergeladen werden. Aus: Nur „Frag deinen Bot“ nutzt ihn.\n"
+        "Hermes ist ein Agent: Schrifttext über Hermes ist langsamer als über einen reinen Modell-Server.",
     "Back": "Zurück",
     "Next": "Weiter",
     "Finish": "Fertig",
-    "Skip": "Überspringen",
     "Step {n} of {total} · {title}": "Schritt {n} von {total} · {title}",
     "Your key and speech recognition": "Deine Taste und die Spracherkennung",
     "Pick the key you hold while you speak. \"Local\" understands German offline on this "
@@ -1144,15 +1252,15 @@ DE = {
     "Written text (optional)": "Schrifttext (optional)",
     "A language model turns the dictation into tidy text or an email. If one already runs "
     "here (Ollama, LM Studio, llama-server …), choose \"A server that is already running\", "
-    "enter its address and test it. Otherwise skip this step; you can add it later.":
+    "enter its address and test it. Otherwise just go on with Next; you can add it later.":
         "Ein Sprachmodell macht aus dem Diktat sauberen Text oder eine E-Mail. Läuft hier schon eins "
         "(Ollama, LM Studio, llama-server …), wähle \"Ein bereits laufender Server\", trag die Adresse "
-        "ein und teste sie. Sonst überspring diesen Schritt; das geht auch später.",
+        "ein und teste sie. Sonst einfach auf „Weiter“; das geht auch später.",
     "Your bot (optional)": "Dein Bot (optional)",
     "If you run your own assistant (Hermes, Open WebUI, Ollama …), enter its address and "
-    "test it: \"Ask your bot\" then appears in the circle. Otherwise skip this step.":
+    "test it: \"Ask your bot\" then appears in the circle. Otherwise just go on with Next.":
         "Wenn du einen eigenen Assistenten betreibst (Hermes, Open WebUI, Ollama …), trag seine Adresse "
-        "ein und teste sie: Dann erscheint \"Frag deinen Bot\" im Kreis. Sonst überspring diesen Schritt.",
+        "ein und teste sie: Dann erscheint \"Frag deinen Bot\" im Kreis. Sonst einfach auf „Weiter“.",
     "All set": "Alles bereit",
     "Hold the hotkey and speak; let go and the text appears where the cursor is. Move the "
     "mouse while holding to pick a place of the circle. Everything here can be changed "

@@ -40,7 +40,18 @@ def test_a_code_on_the_clipboard_is_offered_and_connected(app, monkeypatch):
     dlg.next_btn.click()
     assert saved == [{"mode": "toggle", "key": "f8"}] and dlg.pages.currentIndex() == 2
     dlg.next_btn.click()
-    assert dlg.result() == welcome.QDialog.DialogCode.Accepted
+    assert dlg.pages.currentIndex() == 3 and dlg.r_more.isChecked()     # then: agent and circle
+    dlg.next_btn.click()
+    assert dlg.result() == welcome.QDialog.DialogCode.Accepted and dlg.more
+
+
+def test_the_last_step_can_leave_agent_and_circle_for_later(app, monkeypatch):
+    dlg, linked, saved = make(app, monkeypatch, clipboard="Hier: " + CODE)
+    for _ in range(3):
+        dlg.next_btn.click()
+    dlg.r_done.setChecked(True)
+    dlg.next_btn.click()
+    assert dlg.result() == welcome.QDialog.DialogCode.Accepted and not dlg.more
 
 
 def test_a_failed_connection_stays_on_the_first_step(app, monkeypatch):

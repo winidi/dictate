@@ -849,3 +849,25 @@ def test_a_notice_and_a_long_silence_are_said_in_the_window(win, app, monkeypatc
     win.append_text("Da bin ich.")
     QApplication.processEvents()
     assert not win._slow.isActive() and win.text() == "Da bin ich."
+
+
+def test_an_answer_that_does_not_fit_can_always_be_seen(win, app):
+    # Windows measured a follow-up's answer short: the window stayed small,
+    # without a scroll bar, and the answer was there but out of sight.
+    import time
+    win.show_at(screen_rect().center(), "Worum geht es?")
+    win.append_text("Kurz.")
+    win.finish()
+    win.start_follow_up("Und genauer?")
+    win.append_text("Ein längerer Absatz, der über mehrere Zeilen geht und weiter geht. " * 3)
+    win.finish()
+    t = time.time()
+    while time.time() - t < 0.3:
+        app.processEvents()
+    assert win.view.verticalScrollBarPolicy() == answer.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    win.view.setFixedHeight(30)                     # as if measured a few lines short
+    app.processEvents()
+    assert win.view.verticalScrollBar().maximum() > 0
+    win._check_fit()
+    app.processEvents()
+    assert win.view.verticalScrollBar().maximum() == 0      # grown to show all of it

@@ -80,7 +80,11 @@ def test_headscale_from_a_pasted_join_code(qapp, access):
         # The phone talks TLS to the helper and pins its certificate (port 8443 inside the network).
         assert q["server"].startswith("https://") and q["server"].endswith(":8443") and q["token"] == dlg._token
         assert q["tls"] == access.net_snapshot().tls_fingerprint and q["tls"].startswith("sha256:")
-        assert not dlg.play_row.isVisibleTo(dlg)                 # no Tailscale app on the phone
+        # No Tailscale app on the phone: the one store code is the Brepper app's.
+        assert dlg.play_row.isVisibleTo(dlg) and not dlg.app_row.isVisibleTo(dlg)
+        assert dlg.play_qr.toolTip() == phone_link.DICTATE_APP_URL
+        assert "Brepper Dictate" in dlg.play_hint.text()
+        assert "play.google.com" in dlg.instr[0].text()
         assert "key in the code" in dlg.instr[2].text()
         assert dlg.net_pc_key.text() == ""                       # the PC key is not kept on screen
     finally:

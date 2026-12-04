@@ -37,9 +37,9 @@ DEFAULT_PORT = 8000
 PORT_TRIES = 20              # 8000 busy (another program) -> 8001 … 8020, before any phone used it
 PHONE_KIND = "phone"
 PC_KIND = "pc"               # another computer that uses this one (device_link.py on its side)
-# The public download of the Android app. There is none yet; while this is
-# empty the assistant says "link follows".
-DICTATE_APP_URL = ""
+# The public download of the Android app (Play Store). While this is empty the
+# assistant says "link follows".
+DICTATE_APP_URL = "https://play.google.com/store/apps/details?id=com.brepper.dictate"
 HEALTH_WAIT_S = 20.0         # Serve can need a few seconds before the name answers
 NET_WAIT_S = 30.0            # built-in network: until running, a sign-in link, or an error
 LOGIN_POLL_S = 4.0           # built-in network: a repeated check while the sign-in is open

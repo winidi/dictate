@@ -134,6 +134,30 @@ class BotClient:
         # "Continue in terminal" (terminal.py); "" from other bots.
         self.session_id = ""
         self.session_profile = ""
+        self._response = None       # the request being read, for cancel()
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        """Ends the running turn from another thread (the answer window was
+        closed): the connection closes, the stream ends. A service that never
+        answers (no network) no longer holds the turn until the timeout."""
+        self._cancelled = True
+        r = self._response
+        if r is not None:
+            try:
+                r.close()
+            except Exception:  # noqa: BLE001 — closing a dead connection may complain
+                pass
+
+    def _post(self, path, body, timeout):
+        if self._cancelled:
+            raise RuntimeError("Stopped.")
+        r = requests.post(self.url + path, json=body, headers=self._headers(), stream=True, timeout=timeout)
+        self._response = r
+        if self._cancelled:
+            r.close()
+            raise RuntimeError("Stopped.")
+        return r
 
     def _headers(self):
         return {"Authorization": f"Bearer {self.key}"} if self.key else {}
@@ -190,20 +214,18 @@ class BotClient:
         if self.reasoning:
             body["model_options"] = {"reasoning_effort": self.reasoning}
             body["reasoning"] = {"effort": self.reasoning}
-        r = requests.post(self.url + "/responses", json=body, headers=self._headers(), stream=True, timeout=timeout)
+        r = self._post("/responses", body, timeout)
         if "previous_response_id" in body and r.status_code in (400, 404, 409, 422):
             r.close()                           # gone or not known: the whole conversation instead
             del body["previous_response_id"]
             body["input"] = items
-            r = requests.post(self.url + "/responses", json=body, headers=self._headers(), stream=True,
-                              timeout=timeout)
+            r = self._post("/responses", body, timeout)
         for field in ("model_options", "reasoning"):
             if r.status_code not in (400, 422) or field not in body:
                 break
             r.close()
             del body[field]
-            r = requests.post(self.url + "/responses", json=body, headers=self._headers(), stream=True,
-                              timeout=timeout)
+            r = self._post("/responses", body, timeout)
         with r:
             if r.status_code in (404, 405, 501):
                 raise _NoResponses()            # nothing has been yielded yet
@@ -275,8 +297,7 @@ class BotClient:
             # Hermes reads model_options, OpenAI-style services reasoning_effort.
             body["model_options"] = {"reasoning_effort": self.reasoning}
             body["reasoning_effort"] = self.reasoning
-        r = requests.post(self.url + "/chat/completions", json=body, headers=self._headers(),
-                          stream=True, timeout=timeout)
+        r = self._post("/chat/completions", body, timeout)
         # A service that refuses a field it does not know gets the question
         # again without it: first without Hermes' field, then without both.
         for field in ("model_options", "reasoning_effort"):
@@ -284,8 +305,7 @@ class BotClient:
                 break
             r.close()
             del body[field]
-            r = requests.post(self.url + "/chat/completions", json=body, headers=self._headers(),
-                              stream=True, timeout=timeout)
+            r = self._post("/chat/completions", body, timeout)
         with r:
             if r.status_code >= 400:
                 r.brepper_detail = server_error_text(r)     # read now: the stream closes with the error

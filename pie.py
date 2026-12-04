@@ -23,7 +23,7 @@ import subprocess
 import sys
 import threading
 
-from PyQt6.QtCore import QEasingCurve, Qt, QPoint, QPointF, QRectF, QVariantAnimation
+from PyQt6.QtCore import QEasingCurve, Qt, QPoint, QPointF, QRectF, QVariantAnimation, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QWidget
 
@@ -49,6 +49,19 @@ def arc_ring(level):
     """Inner and outer radius of the ring of arcs at level (0 = first)."""
     inner = ARC_IN + level * (ARC_W + ARC_GAP)
     return inner, inner + ARC_W
+
+
+def arc_span(n) -> float:
+    """Degrees the rings of arcs of one place span. A place of six or eight
+    is narrow; its arcs still get a quarter of the circle, centred on it, so
+    "Thorough" and "Sonnet" keep room."""
+    return max(360.0 / n, 90.0) if n > 0 else 0.0
+
+
+def label_width(n, r, wide, narrow) -> float:
+    """Room for a place's name at radius r: what the place leaves between its
+    neighbours, at most wide (top and bottom) or narrow (left and right)."""
+    return min(wide if narrow is None else narrow, 2 * r * math.sin(math.pi / n) - 6) if n > 2 else wide
 
 
 def chosen_pieces(entry, path) -> list:
@@ -122,10 +135,13 @@ def draw_label(p, box, text):
     if fm.horizontalAdvance(text) > box.width() and " " in text:
         cut = min((i for i, ch in enumerate(text) if ch == " "), key=lambda i: abs(i - len(text) / 2))
         lines = [text[:cut], text[cut + 1:]]
-    size = font.pointSizeF()
-    while size > 7 and max(QFontMetrics(font).horizontalAdvance(t) for t in lines) > box.width():
-        size -= 0.5
-        font.setPointSizeF(size)
+    # The circle's font is set in pixels (pointSizeF() is then -1): shrink in those.
+    pixels = font.pixelSize() > 0
+    size = font.pixelSize() if pixels else font.pointSizeF()
+    floor = 10 if pixels else 7
+    while size > floor and max(QFontMetrics(font).horizontalAdvance(t) for t in lines) > box.width():
+        size -= 1 if pixels else 0.5
+        font.setPixelSize(int(size)) if pixels else font.setPointSizeF(size)
     p.setFont(font)
     fm = QFontMetrics(font)
     p.drawText(box, Qt.AlignmentFlag.AlignCenter,
@@ -138,13 +154,35 @@ def draw_label(p, box, text):
 # translations. The centre is always "as spoken" (no model at all).
 # cfg["pie_slots"] holds the ids, the first at 12 o'clock, clockwise; None =
 # the default: written text at the bottom, the modes around it.
-SLOTS = 4
-BOTTOM = 2       # the place at 6 o'clock
+SLOTS = 4        # places on a circle nobody changed; Settings > Circle offers 4, 6 or 8
+COUNTS = (4, 6, 8)
+BOTTOM = 2       # the place at 6 o'clock (of four)
 CLEAN_ID = "builtin:clean"
-ASK_ID = "builtin:ask"       # Ask your bot (bot.py): only there when a bot is set up
-ASK_CLAUDE_ID = "builtin:ask_claude"   # Ask Claude (claude_code.py): the user's own Claude Code
-ASK_PI_ID = "builtin:ask_pi"           # Ask Pi (pi_agent.py): the user's own Pi
-ASK_IDS = (ASK_ID, ASK_CLAUDE_ID, ASK_PI_ID)
+ASK_ID = "builtin:ask"       # Ask your bot: the agents set up (bot.py, claude_code.py, pi_agent.py)
+# Earlier "Ask Claude" and "Ask Pi" had places of their own; a circle saved
+# back then gets "Ask your bot" there instead (slot_ids).
+ASK_CLAUDE_ID = "builtin:ask_claude"
+ASK_PI_ID = "builtin:ask_pi"
+# With six or eight places and pictures on, "Ask your bot" takes two places
+# side by side: the upper one sends the picture, this one does not.
+ASK_NOPIC_ID = "builtin:ask_nopic"
+ASK_IDS = (ASK_ID, ASK_NOPIC_ID, ASK_CLAUDE_ID, ASK_PI_ID)
+
+
+def place_count(cfg) -> int:
+    n = cfg.get("pie_count")
+    return n if n in COUNTS else SLOTS
+
+
+def two_ask_places(cfg) -> bool:
+    """ "Ask your bot" with and without the picture on places of their own."""
+    return place_count(cfg) >= 6 and bool(cfg.get("bot_send_screenshot"))
+
+
+def ask_places(n) -> tuple:
+    """Where "Ask your bot" goes by default: the place on the left, and the
+    one below it for "without picture" (n places)."""
+    return {4: (3, 2), 6: (5, 4), 8: (6, 5)}.get(n, (3, 2))
 LEFT = 3                     # the place at 9 o'clock
 LANGUAGES = [("es", "Spanish"), ("fr", "French"), ("it", "Italian"), ("tr", "Turkish"), ("pl", "Polish")]
 
@@ -161,65 +199,168 @@ def catalog(cfg, modes=None):
         name = (m.get("name") or "").strip()
         if name and name not in seen:
             seen.add(name)
-            out.append({"id": mode_id(name), "name": name, "instructions": m.get("instructions", "")})
+            out.append(mode_entry(cfg, m, name))
     out.append({"id": CLEAN_ID, "name": tr("Written text"), "instructions": ""})
-    import claude_code
-    import pi_agent
-    for ask_id, name, there, arcs in ((ASK_ID, "Ask your bot", bot.configured(cfg), bot_arcs),
-                                      (ASK_CLAUDE_ID, "Ask Claude", claude_code.enabled(cfg), claude_arcs),
-                                      (ASK_PI_ID, "Ask Pi", pi_agent.enabled(cfg), pi_arcs)):
-        if not there:
-            continue
-        ask = {"id": ask_id, "name": tr(name), "instructions": "", "children": arcs()}
-        if cfg.get("bot_send_screenshot"):
-            # Two halves: the upper one sends the picture of the window, the
-            # lower one does not ("put X on my list" needs no picture).
-            ask["halves"] = {"picture": tr("With picture"), "none": tr("Without picture")}
-        out.append(ask)
+    out.extend(ask_entries(cfg))
     for code, english in LANGUAGES:
         out.append({"id": "builtin:lang:" + code, "name": tr(english),
                     "instructions": f"Translate the text into natural {english}."})
     return out
 
 
+# Where a mode's words go: "" the written-text model (as ever), an agent
+# ("bot", "claude", "pi"), or "choose": the agent is picked on the circle's
+# arcs, as with "Ask your bot". What comes back: OUT_WINDOW the answer
+# window (Insert, follow-ups), OUT_TYPE typed where the cursor is.
+TARGETS = ("", "bot", "claude", "pi", "choose")
+OUT_WINDOW, OUT_TYPE = "window", "type"
+
+
+def is_agent_mode(entry) -> bool:
+    """A mode whose words go to an agent, not to the written-text model."""
+    return (entry or {}).get("target") in ("bot", "claude", "pi", "choose")
+
+
+def mode_entry(cfg, m, name) -> dict:
+    """A mode as an entry of the circle. One for an agent carries the agent
+    (backend) or, for "choose", the arcs to pick it; while that agent is not
+    set up it waits ("setup") and its place stays empty when dictating."""
+    entry = {"id": mode_id(name), "name": name, "instructions": m.get("instructions", "")}
+    target = m.get("target") or ""
+    if target not in TARGETS or not target:
+        return entry
+    entry.update(target=target, output=OUT_TYPE if m.get("output") == OUT_TYPE else OUT_WINDOW)
+    found = agents(cfg)
+    if target == "choose":
+        backend, children = agent_tree(found)
+        if not found:
+            entry["setup"] = True
+        elif backend:
+            entry.update(backend=backend, children=children)
+        else:
+            entry["children"] = children
+    elif target not in [b.split(":", 1)[1] for b, _, _ in found]:
+        entry["setup"] = True
+    else:
+        entry["backend"] = target
+    return entry
+
+
+def agent_tree(found) -> tuple:
+    """(backend, arcs) for agents found: one agent gives its own arcs and
+    its name, several give a first arc that picks the agent."""
+    if len(found) == 1:
+        backend, _, arcs = found[0]
+        return backend.split(":", 1)[1], arcs()
+    return "", [{"id": backend, "name": label, "children": arcs()} for backend, label, arcs in found]
+
+
+def agents(cfg) -> list:
+    """The agents "Ask your bot" can ask, as (backend id, label, arcs):
+    the bot service set up (Hermes, Ollama …), Claude Code, Pi."""
+    import claude_code
+    import pi_agent
+    out = []
+    if bot.configured(cfg):
+        import terminal
+        out.append((BACKEND_BOT, tr("Local") if terminal.is_here(cfg.get("bot_url")) else tr("Server"), bot_arcs))
+    if claude_code.enabled(cfg):
+        out.append((BACKEND_CLAUDE, "Claude", claude_arcs))
+    if pi_agent.enabled(cfg):
+        out.append((BACKEND_PI, "Pi", pi_arcs))
+    return out
+
+
+def ask_entry(cfg) -> dict:
+    """ "Ask your bot", on every system the same: with one agent its arcs
+    follow at once, with more the first arc picks the agent. Without any
+    agent it is still offered for the circle ("setup"), so it can be placed;
+    it then waits for an agent under Settings > Bot."""
+    found = agents(cfg)
+    ask = {"id": ASK_ID, "name": tr("Ask your bot"), "instructions": ""}
+    if not found:
+        return dict(ask, setup=True)
+    backend, children = agent_tree(found)
+    ask["children"] = children
+    if backend:
+        ask["backend"] = backend
+    if cfg.get("bot_send_screenshot") and not two_ask_places(cfg):
+        # Two halves: the upper one sends the picture of the window, the
+        # lower one does not ("put X on my list" needs no picture).
+        ask["halves"] = {"picture": tr("With picture"), "none": tr("Without picture")}
+    return ask
+
+
+def ask_entries(cfg) -> list:
+    """ "Ask your bot" for the circle; with six or eight places and pictures
+    on, as two entries: with the picture and without."""
+    ask = ask_entry(cfg)
+    if not two_ask_places(cfg):
+        return [ask]
+    return [dict(ask, name=tr("Ask with picture"), picture=True, camera="on"),
+            dict(ask, id=ASK_NOPIC_ID, name=tr("Ask without picture"), picture=False, camera="off")]
+
+
 def default_slots(cfg, modes=None):
     """Written text sits at the bottom, the modes fill the other places in
-    their order. With four or more modes the third one gives up its place.
-    With a bot set up, "Ask your bot" takes the place on the left."""
-    ids = [c["id"] for c in catalog(cfg, modes) if c["id"].startswith("mode:")]
-    if len(ids) >= SLOTS:
-        ids = ids[:SLOTS]
-        ids[BOTTOM] = CLEAN_ID
+    their order. With a bot or another agent set up, "Ask your bot" takes the
+    place on the left (and the one below it for "without picture" when it
+    has two). Four places: with four or more modes the third one gives up
+    its place, as ever."""
+    n = place_count(cfg)
+    bottom = n // 2
+    ids = [""] * n
+    ids[bottom] = CLEAN_ID
+    if agents(cfg):
+        ask, nopic = ask_places(n)
+        ids[ask] = ASK_ID
+        if two_ask_places(cfg):
+            ids[nopic] = ASK_NOPIC_ID
+    modes_ = [c["id"] for c in catalog(cfg, modes) if c["id"].startswith("mode:")]
+    if n == SLOTS:
+        # Four places as ever: the first two modes on top and right, on the
+        # left the third (the fourth, when there are four or more), unless
+        # "Ask your bot" sits there.
+        modes_ = modes_[:2] + (modes_[3:4] if len(modes_) >= SLOTS else modes_[2:3])
+        order = [0, 1, 3]
     else:
-        ids = (ids[:BOTTOM] + [""] * SLOTS)[:BOTTOM] + [CLEAN_ID] + ids[BOTTOM:]
-        ids += [""] * (SLOTS - len(ids))
-    if bot.configured(cfg):
-        ids[LEFT] = ASK_ID
+        order = list(range(n))
+    for i, mode in zip([i for i in order if not ids[i]], modes_):
+        ids[i] = mode
     return ids
 
 
 def slot_ids(cfg, modes=None):
     saved = cfg.get("pie_slots")
     if isinstance(saved, list) and len(saved) >= SLOTS and any(saved):
-        return [str(x or "") for x in saved]
+        ids = fit_slots([str(x or "") for x in saved], place_count(cfg))
+        for old in (ASK_CLAUDE_ID, ASK_PI_ID):      # one "Ask your bot" for every agent now
+            if old in ids:
+                ids[ids.index(old)] = "" if ASK_ID in ids else ASK_ID
+        if not two_ask_places(cfg) and ASK_NOPIC_ID in ids:
+            ids[ids.index(ASK_NOPIC_ID)] = ""         # "without picture" is a half of "Ask your bot" again
+        return ids
     return default_slots(cfg, modes)
 
 
+def fit_slots(ids, n) -> list:
+    """The places for a circle of n: more places are empty; with fewer, what
+    sat on a place that goes moves to an empty place that stays, if any."""
+    ids = list(ids)
+    if len(ids) <= n:
+        return ids + [""] * (n - len(ids))
+    kept, gone = ids[:n], [x for x in ids[n:] if x]
+    for x in gone:
+        if "" in kept:
+            kept[kept.index("")] = x
+    return kept
+
+
 def ring(cfg):
-    """The places of the circle as entries; None where nothing sits."""
+    """The places of the circle as entries; None where nothing sits, and
+    where "Ask your bot" waits for an agent to be set up."""
     by_id = {c["id"]: c for c in catalog(cfg)}
-    ids = slot_ids(cfg)
-    homeless = [(ask_id, backend, name, arcs) for ask_id, backend, name, arcs in (
-        (ASK_CLAUDE_ID, BACKEND_CLAUDE, "Claude", claude_arcs), (ASK_PI_ID, BACKEND_PI, "Pi", pi_arcs))
-        if ask_id in by_id and ask_id not in ids]
-    if ASK_ID in by_id and homeless:
-        # Claude Code or Pi is switched on but has no place of its own: "Ask
-        # your bot" splits its first arc into the bot set up here and them,
-        # each with its own rings after it.
-        by_id[ASK_ID] = dict(by_id[ASK_ID], children=[
-            {"id": BACKEND_BOT, "name": tr("Local"), "children": bot_arcs()}] + [
-            {"id": backend, "name": name, "children": arcs()} for _, backend, name, arcs in homeless])
-    return [by_id.get(i) for i in ids]
+    return [None if (by_id.get(i) or {}).get("setup") else by_id.get(i) for i in slot_ids(cfg)]
 
 
 # The pieces of "Ask your bot"'s first arc when it is split between the two.
@@ -256,7 +397,7 @@ def backend_of(mode) -> tuple:
     or "pi", the thinking level and Claude's model its arcs chose ("" for
     the setting's)."""
     mode = mode or {}
-    backend = {ASK_CLAUDE_ID: "claude", ASK_PI_ID: "pi"}.get(mode.get("id"), "bot")
+    backend = mode.get("backend") or {ASK_CLAUDE_ID: "claude", ASK_PI_ID: "pi"}.get(mode.get("id"), "bot")
     reasoning = model = ""
     for choice in mode.get("choices") or ([mode["choice"]] if mode.get("choice") else []):
         if choice in (BACKEND_BOT, BACKEND_CLAUDE, BACKEND_PI):
@@ -301,13 +442,22 @@ def sub_for(dx, dy, n, segment, k):
     or None before SUB_ZONE. The pieces split the segment's angle clockwise."""
     if segment is None or k <= 0 or n <= 0 or math.hypot(dx, dy) < SUB_ZONE:
         return None
-    step = 360.0 / n
+    step, span = 360.0 / n, arc_span(n)
     ang = math.degrees(math.atan2(dx, -dy)) % 360
-    start = (segment * step - step / 2) % 360
+    start = (segment * step - span / 2) % 360
     off = (ang - start) % 360
-    if off >= step:
+    if off >= span:
         return None
-    return min(int(off // (step / k)), k - 1)
+    return min(int(off // (span / k)), k - 1)
+
+
+def within_arcs(dx, dy, n, segment) -> bool:
+    """Out past the circle, inside the span of segment's arcs."""
+    if segment is None or n <= 0 or math.hypot(dx, dy) < SUB_ZONE:
+        return False
+    step, span = 360.0 / n, arc_span(n)
+    ang = math.degrees(math.atan2(dx, -dy)) % 360
+    return (ang - (segment * step - span / 2)) % 360 < span
 
 
 def half_for(dx, dy, n, segment):
@@ -477,6 +627,8 @@ class GestureTracker:
 
     def _update(self):
         seg = segment_for(self.dx, self.dy, self.n)
+        if self.segment in self._subs and within_arcs(self.dx, self.dy, self.n, self.segment):
+            seg = self.segment            # out on its arcs, which may be wider than the place
         path = self._path(seg)
         half = None
         if seg in self._halves:
@@ -495,8 +647,10 @@ class GestureTracker:
 def ring_outer(modes, segment, path=()):
     """How far out the circle reaches in segment's direction: its rim, or
     the last ring of arcs it shows there ("Ask your bot")."""
+    if not modes:
+        return DEAD_ZONE                 # the centre alone
     rings = pieces_along(modes[segment].get("children"), path) if (
-        modes and segment is not None and segment < len(modes)) else []
+        segment is not None and segment < len(modes)) else []
     return arc_ring(len(rings) - 1)[1] if rings else RING
 
 
@@ -664,12 +818,13 @@ class PieOverlay(QWidget):
         font.setPixelSize(theme.TYPE["lead"])
         font.setWeight(QFont.Weight.Bold)
         p.setFont(font)
-        # A hairline around the whole circle, so it holds on a light desktop too.
+        n = len(self.modes)
+        # A hairline around the whole circle, so it holds on a light desktop
+        # too; with no places only the centre shows, ringed the same way.
         p.setPen(QPen(QColor(theme.LINE_STRONG), 1))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawEllipse(c, RING + 1.5, RING + 1.5)
+        p.drawEllipse(c, (RING if n else DEAD_ZONE + 3) + 1.5, (RING if n else DEAD_ZONE + 3) + 1.5)
 
-        n = len(self.modes)
         rect = QRectF(c.x() - RING, c.y() - RING, 2 * RING, 2 * RING)
         if n:
             step = 360.0 / n
@@ -685,8 +840,11 @@ class PieOverlay(QWidget):
                 if m.get("halves"):
                     self._paint_halves(p, c, rect, i, step, i == self.segment, ink, white)
                 p.setPen(ink if i == self.segment else white)
-                w = RING - DEAD_ZONE - 8 if abs(math.sin(mid)) > 0.5 else 160
+                w = label_width(n, LABEL_RADIUS, 160, RING - DEAD_ZONE - 8 if abs(math.sin(mid)) > 0.5 else None)
                 draw_label(p, QRectF(lx - w / 2, ly - 24, w, 48), m["name"])
+                if m.get("camera"):
+                    draw_camera(p, QPointF(lx, ly + 30), ink if i == self.segment else white,
+                                crossed=m["camera"] == "off")
                 p.setFont(font)
         # The rings of arcs of the chosen place, if it has some ("Ask your
         # bot"): the first one, and after each chosen piece its own.
@@ -704,16 +862,17 @@ class PieOverlay(QWidget):
                 picked = self.path[level] if level < len(self.path) else None
                 k = len(pieces)
                 for j, ch in enumerate(pieces):
-                    a0 = self.segment * step - step / 2 + j * step / k        # clockwise from 12 o'clock
+                    span = arc_span(n)
+                    a0 = self.segment * step - span / 2 + j * span / k        # clockwise from 12 o'clock
                     shape = QPainterPath()
                     shape.arcMoveTo(outer, 90 - a0)
-                    shape.arcTo(outer, 90 - a0, -step / k)
-                    shape.arcTo(inner, 90 - a0 - step / k, step / k)
+                    shape.arcTo(outer, 90 - a0, -span / k)
+                    shape.arcTo(inner, 90 - a0 - span / k, span / k)
                     shape.closeSubpath()
                     p.setBrush(active if j == picked else idle)
                     p.setPen(edge)
                     p.drawPath(shape)
-                    mid = math.radians(a0 + step / k / 2)
+                    mid = math.radians(a0 + span / k / 2)
                     rr = (r_in + r_out) / 2
                     lx, ly = c.x() + math.sin(mid) * rr, c.y() - math.cos(mid) * rr
                     p.setPen(ink if j == picked else white)
@@ -737,7 +896,7 @@ class PieOverlay(QWidget):
         # Pointer dot, clamped to the ring so it stays visible.
         dx, dy = self.vec
         d = math.hypot(dx, dy)
-        if d > 0:
+        if d > 0 and n:
             s = min(d, (arc_ring(len(rings) - 1)[1] if rings else RING) - 12) / d
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(white)
@@ -895,15 +1054,20 @@ class RingEditor(QWidget):
     swap; off the circle the place becomes empty."""
 
     R, DEAD, CHIP_H, GAP = 128, 42, 30, 8
+    changed = pyqtSignal()       # the places changed (a drop, a reset, other modes)
+    picked = pyqtSignal(str)     # an entry clicked (not dragged): its id, to show what it does
 
     def __init__(self, cfg, parent=None):
         super().__init__(parent)
         self.cfg = cfg
         self.modes = modes_for(cfg)
         self.slots = slot_ids(cfg, self.modes)
+        self.R = self._radius()
         self.touched = isinstance(cfg.get("pie_slots"), list) and any(cfg.get("pie_slots"))
         self.drag = None            # (id, place it came from or -1)
         self.pos = QPointF()
+        self.press_at = QPointF()
+        self.selected = ""          # the entry whose details show below the circle
         self.chips = []             # (QRectF, entry)
         self.setMouseTracking(True)
         self.setMinimumWidth(420)
@@ -915,8 +1079,62 @@ class RingEditor(QWidget):
         self.modes = [m for m in modes if (m.get("name") or "").strip()]
         if not self.touched:
             self.slots = default_slots(self.cfg, self.modes)
+        self._normalise()
         self._layout()
         self.update()
+        self.changed.emit()
+
+    def _radius(self):
+        return {4: 128, 6: 146, 8: 164}.get(place_count(self.cfg), 128)
+
+    def rename(self, old_id, new_id):
+        """A mode got a new name (new_id) or was removed ("")."""
+        if old_id in self.slots:
+            self.slots = [new_id if x == old_id else x for x in self.slots]
+            self.touched = True
+        if self.selected == old_id:
+            self.selected = new_id
+
+    def place(self, entry_id):
+        """A new entry goes onto the first empty place, if there is one."""
+        if entry_id not in self.slots and "" in self.slots:
+            self.slots[self.slots.index("")] = entry_id
+            self.touched = True
+            self.update()
+            self.changed.emit()
+
+    def set_count(self, n):
+        """4, 6 or 8 places. A circle arranged by hand keeps what it can."""
+        self.cfg = dict(self.cfg, pie_count=n)
+        self.R = self._radius()
+        self._layout()
+        if self.touched:
+            self.slots = fit_slots(self.slots, place_count(self.cfg))
+        else:
+            self.slots = default_slots(self.cfg, self.modes)
+        self._normalise()
+        self.update()
+        self.changed.emit()
+
+    def count(self) -> int:
+        return place_count(self.cfg)
+
+    def _normalise(self):
+        """ "Ask without picture" sits next to "Ask your bot" when it has two
+        places, and nowhere when it has one."""
+        if not two_ask_places(self.cfg):
+            self.slots = ["" if x == ASK_NOPIC_ID else x for x in self.slots]
+        elif ASK_ID in self.slots and ASK_NOPIC_ID not in self.slots:
+            n = len(self.slots)
+            beside = (self.slots.index(ASK_ID) - 1) % n
+            if not self.slots[beside]:
+                self.slots[beside] = ASK_NOPIC_ID
+            elif "" in self.slots:
+                self.slots[self.slots.index("")] = ASK_NOPIC_ID
+
+    def waiting_ask(self) -> bool:
+        """ "Ask your bot" sits on the circle, but no agent is set up yet."""
+        return ASK_ID in self.slots and bool(ask_entry(self.cfg).get("setup"))
 
     def slot_ids(self):
         """What to save: None while the user never changed the circle."""
@@ -925,7 +1143,9 @@ class RingEditor(QWidget):
     def reset(self):
         self.touched = False
         self.slots = default_slots(self.cfg, self.modes)
+        self._normalise()
         self.update()
+        self.changed.emit()
 
     def _entries(self):
         return catalog(self.cfg, self.modes)
@@ -974,7 +1194,7 @@ class RingEditor(QWidget):
         else:
             hit = [e for r, e in self.chips if r.contains(p)]
             self.drag = (hit[0]["id"], -1) if hit else None
-        self.pos = p
+        self.pos = self.press_at = p
         self.update()
 
     def mouseMoveEvent(self, event):
@@ -988,6 +1208,12 @@ class RingEditor(QWidget):
         item, origin = self.drag
         self.drag = None
         p = event.position()
+        if (p - self.press_at).manhattanLength() < 6:
+            # A click, not a drag: show what the entry does.
+            self.selected = item
+            self.update()
+            self.picked.emit(item)
+            return
         place = self._place_at(p)
         d = p - self._centre()
         if place is not None:
@@ -997,6 +1223,7 @@ class RingEditor(QWidget):
             self.slots = drop(self.slots, "", origin)
             self.touched = True
         self.update()
+        self.changed.emit()
 
     # -- picture ----------------------------------------------------------------
     def paintEvent(self, event):
@@ -1029,9 +1256,9 @@ class RingEditor(QWidget):
             mid = math.radians(i * step)
             r = (self.DEAD + self.R) / 2
             lx, ly = c.x() + math.sin(mid) * r, c.y() - math.cos(mid) * r
-            p.setPen(ink if i == target else (white if entry else faint))
+            p.setPen(ink if i == target else (white if entry and not entry.get("setup") else faint))
             # Left and right the ring is narrow: there long names wrap or shrink.
-            w = self.R - self.DEAD - 4 if abs(math.sin(mid)) > 0.5 else 150
+            w = label_width(n, r, 150, self.R - self.DEAD - 4 if abs(math.sin(mid)) > 0.5 else None)
             draw_label(p, QRectF(lx - w / 2, ly - 22, w, 44), label)
             p.setFont(font)
         p.setBrush(QColor(theme.SURFACE_HIGH))
@@ -1046,8 +1273,10 @@ class RingEditor(QWidget):
             on_ring = e["id"] in self.slots
             lifted = self.drag is not None and self.drag == (e["id"], -1)
             p.setBrush(Qt.BrushStyle.NoBrush)
-            # On the circle: a line in the text colour; the green stays for the place a chip is dropped on.
-            p.setPen(QPen(white if on_ring else QColor(theme.LINE_STRONG), 1.5))
+            # On the circle: a line in the text colour; the green stays for the place a chip is dropped on,
+            # and for the entry whose details show below.
+            p.setPen(QPen(active, 2.5) if e["id"] == self.selected else
+                     QPen(white if on_ring else QColor(theme.LINE_STRONG), 1.5))
             p.drawRoundedRect(r, self.CHIP_H / 2, self.CHIP_H / 2)
             p.setPen(faint if lifted else white)
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, e["name"])

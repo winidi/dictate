@@ -79,6 +79,24 @@ def program() -> str:
     return ""
 
 
+API_HOST = "api.anthropic.com"
+
+
+def reachable(timeout: float = 3.0) -> bool:
+    """Whether Claude Code's service can be reached. Without network the
+    program itself retries for minutes and says nothing, so the answer
+    window would just wait. Behind a proxy the direct way may be closed
+    while Claude Code's way is open: then it is not judged here."""
+    if any(os.environ.get(k) for k in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy")):
+        return True
+    import socket
+    try:
+        socket.create_connection((API_HOST, 443), timeout=timeout).close()
+        return True
+    except OSError:
+        return False
+
+
 def enabled(cfg) -> bool:
     return bool(cfg.get("claude_code_enabled")) and bool(program())
 

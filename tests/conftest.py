@@ -42,3 +42,20 @@ except ImportError:
     fake.InputDevice = None
     sys.modules["evdev"] = fake
     sys.modules["evdev.ecodes"] = ecodes
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _claude_reachable(monkeypatch):
+    """No test reaches out to Claude's service to see whether it is online."""
+    import claude_code
+    monkeypatch.setattr(claude_code, "reachable", lambda timeout=3.0: True)
+
+
+@pytest.fixture(autouse=True)
+def _no_agent_scan(monkeypatch):
+    """The settings look for agents on this computer; tests find none."""
+    import agent_finder
+    monkeypatch.setattr(agent_finder, "scan", lambda timeout=1.0, home=None: {"claude": "", "pi": "", "servers": []})

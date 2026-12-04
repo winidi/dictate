@@ -188,12 +188,17 @@ class Listener:
         self._thread.start()
 
     def _run(self):
-        fds = [self._stop_r] + [d.fd for d in self._devices]
+        # stop() clears self._stop_r before it signals, so keep our own copy.
+        stop_r = self._stop_r
+        fds = [stop_r] + [d.fd for d in self._devices]
         held = set()   # codes currently down, across all keyboards (for the Copilot macro)
         try:
             while True:
-                r, _, _ = select.select(fds, [], [])
-                if self._stop_r in r:
+                try:
+                    r, _, _ = select.select(fds, [], [])
+                except (OSError, ValueError):
+                    return   # a descriptor was closed under us: we are being stopped
+                if stop_r in r:
                     return
                 for d in self._devices:
                     if d.fd not in r:

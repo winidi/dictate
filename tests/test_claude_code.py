@@ -138,14 +138,20 @@ def test_claude_code_says_what_went_wrong(fake, monkeypatch):
         list(claude_code.ClaudeCodeClient({}, "").stream(bot.build_messages("Hallo", None)))
 
 
-def test_ask_claude_is_in_the_circle_only_when_switched_on_and_installed(monkeypatch):
+def test_claude_alone_is_asked_through_ask_your_bot(monkeypatch):
+    """Claude Code without a bot service (as on a fresh Windows PC): "Ask your
+    bot" is there, goes to Claude, and its arcs start with Claude's model."""
     import pie
     monkeypatch.setattr(claude_code, "program", lambda: "/usr/bin/claude")
-    ids = [c["id"] for c in pie.catalog({"claude_code_enabled": True}, modes=[])]
-    assert pie.ASK_CLAUDE_ID in ids and pie.ASK_ID not in ids          # no bot service set up: only Claude
-    assert pie.ASK_CLAUDE_ID not in [c["id"] for c in pie.catalog({}, modes=[])]
+    entries = {c["id"]: c for c in pie.catalog({"claude_code_enabled": True}, modes=[])}
+    assert pie.ASK_CLAUDE_ID not in entries
+    ask = entries[pie.ASK_ID]
+    assert ask["backend"] == "claude" and ask["children"][0]["id"] == "model:fable"
+    assert pie.backend_of(dict(ask, choices=["model:haiku", "effort:low"])) == ("claude", "low", "haiku")
+    assert pie.ASK_ID in pie.slot_ids({"claude_code_enabled": True}, modes=[])     # placed by default
     monkeypatch.setattr(claude_code, "program", lambda: "")
-    assert pie.ASK_CLAUDE_ID not in [c["id"] for c in pie.catalog({"claude_code_enabled": True}, modes=[])]
+    ask = next(c for c in pie.catalog({"claude_code_enabled": True}, modes=[]) if c["id"] == pie.ASK_ID)
+    assert ask.get("setup")                              # not installed: nothing to ask yet
 
 
 def test_ask_your_bot_splits_into_local_and_claude_while_claude_has_no_place(monkeypatch):
@@ -166,12 +172,11 @@ def test_ask_your_bot_splits_into_local_and_claude_while_claude_has_no_place(mon
     assert pie.backend_of(picks(pie.BACKEND_CLAUDE)) == ("claude", "", "")      # released on the first ring
     assert pie.backend_of(picks(pie.BACKEND_BOT, "high")) == ("bot", "high", "")
     assert pie.backend_of(ask) == ("bot", "", "")                     # the place itself, not out on the arcs: the bot
-    # "Ask Claude" on a place of its own: its arcs start with the model, the bot's is how long to think.
+    # A circle saved with "Ask Claude" on a place of its own gets "Ask your bot" there.
+    cfg["pie_slots"] = [pie.ASK_CLAUDE_ID, "", pie.CLEAN_ID, ""]
+    assert pie.slot_ids(cfg)[0] == pie.ASK_ID
     cfg["pie_slots"] = [pie.ASK_CLAUDE_ID, "", pie.CLEAN_ID, pie.ASK_ID]
-    ring = pie.ring(cfg)
-    assert [c["id"] for c in ring[3]["children"]] == levels
-    assert ring[0]["children"][0]["id"] == "model:fable"
-    assert pie.backend_of(dict(ring[0], choices=["model:haiku", "effort:low"])) == ("claude", "low", "haiku")
+    assert pie.slot_ids(cfg) == ["", "", pie.CLEAN_ID, pie.ASK_ID]
     # Claude off: no split.
     ask = next(m for m in pie.ring({"bot_url": "http://bot"}) if m and m["id"] == pie.ASK_ID)
     assert [c["id"] for c in ask["children"]] == levels

@@ -1,4 +1,5 @@
 """wm.py: which desktop backend is chosen, and what the X11 lookup reads."""
+import math
 import types
 
 import pytest
@@ -117,18 +118,20 @@ def test_x11_reads_the_marked_text(monkeypatch):
     assert wm.X11Backend().get_info().selection == ""
 
 
-def test_ask_your_bot_is_on_the_circle_only_with_a_bot():
+def test_ask_your_bot_can_always_be_placed_and_works_once_an_agent_is_set_up():
     import core
     base = dict(core.DEFAULT_CONFIG)
-    assert pie.ASK_ID not in [c["id"] for c in pie.catalog(base)]
-    assert pie.ASK_ID not in pie.slot_ids(base)
+    ask = next(c for c in pie.catalog(base) if c["id"] == pie.ASK_ID)
+    assert ask.get("setup")                              # offered for the circle, waiting for an agent
+    assert pie.ASK_ID not in pie.slot_ids(base)          # not placed by default without one
     with_bot = dict(base, bot_url="http://127.0.0.1:8642/v1")
-    assert pie.ASK_ID in [c["id"] for c in pie.catalog(with_bot)]
+    assert not next(c for c in pie.catalog(with_bot) if c["id"] == pie.ASK_ID).get("setup")
     slots = pie.slot_ids(with_bot)
     assert slots[pie.LEFT] == pie.ASK_ID and slots[pie.BOTTOM] == pie.CLEAN_ID
-    # A circle arranged by hand stays as it is; a saved Ask place without a bot is empty.
+    # A circle arranged by hand stays as it is.
     arranged = dict(with_bot, pie_slots=["mode:English", "", "builtin:clean", ""])
     assert pie.ASK_ID not in pie.slot_ids(arranged)
+    # Placed without an agent: the place stays empty when dictating.
     gone = dict(base, pie_slots=["builtin:ask", "", "builtin:clean", ""])
     assert pie.ring(gone)[0] is None
 
@@ -227,3 +230,52 @@ def test_text_marked_on_another_page_of_the_browser_stays_home(monkeypatch):
     # Not known where (the watch could not start): kept, as before.
     monkeypatch.setattr(wm, "_marked_in", None)
     assert wm.X11Backend().get_info().selection == "Introduction to Claude Cowork"
+
+
+def test_six_and_eight_places_and_ask_on_two_of_them():
+    import core
+    base = dict(core.DEFAULT_CONFIG, bot_url="http://127.0.0.1:8642/v1")
+    four = pie.slot_ids(base)
+    assert len(four) == 4 and four[pie.LEFT] == pie.ASK_ID
+    eight = dict(base, pie_count=8)
+    ids = pie.slot_ids(eight)
+    assert len(ids) == 8 and ids[4] == pie.CLEAN_ID and ids[6] == pie.ASK_ID and pie.ASK_NOPIC_ID not in ids
+    assert [x for x in ids if x.startswith("mode:")] == ["mode:English", "mode:Email", "mode:Short message"]
+    # Pictures on: with and without the picture on two places, the upper one with it.
+    eight_pics = dict(eight, bot_send_screenshot=True)
+    ids = pie.slot_ids(eight_pics)
+    assert ids[6] == pie.ASK_ID and ids[5] == pie.ASK_NOPIC_ID
+    ring = pie.ring(eight_pics)
+    assert ring[6]["picture"] is True and ring[5]["picture"] is False and not ring[6].get("halves")
+    assert pie.ASK_NOPIC_ID in pie.ASK_IDS
+    six = pie.slot_ids(dict(eight_pics, pie_count=6))
+    assert len(six) == 6 and six[3] == pie.CLEAN_ID and (six[5], six[4]) == (pie.ASK_ID, pie.ASK_NOPIC_ID)
+    # Four places with pictures: one place in two halves, as before.
+    ask4 = pie.ring(dict(base, bot_send_screenshot=True))[pie.LEFT]
+    assert ask4.get("halves") and "picture" not in ask4
+    # A saved circle of eight read as four keeps what it can; "without picture" goes.
+    saved = dict(base, bot_send_screenshot=True, pie_slots=["a", "", "", "", "b", pie.ASK_NOPIC_ID, pie.ASK_ID, ""])
+    assert pie.slot_ids(saved) == ["a", "b", "", pie.ASK_ID]
+
+
+def test_fit_slots_moves_what_would_fall_off():
+    assert pie.fit_slots(["a", "", "b", ""], 6) == ["a", "", "b", "", "", ""]
+    assert pie.fit_slots(["a", "", "b", "", "c", "d"], 4) == ["a", "c", "b", "d"]
+    assert pie.fit_slots(["a", "b", "c", "d", "e", ""], 4) == ["a", "b", "c", "d"]
+
+
+def test_arcs_of_a_narrow_place_span_a_quarter_and_hold_the_place():
+    assert pie.arc_span(4) == 90 and pie.arc_span(8) == 90 and pie.arc_span(3) == 120
+    n, seg = 8, 6                         # the place at 9 o'clock, 45 degrees wide
+    r = pie.SUB_ZONE + 10
+    at = lambda deg: (r * math.sin(math.radians(deg)), -r * math.cos(math.radians(deg)))
+    # Its arcs reach from 225 to 315 degrees: 4 pieces of 22.5 degrees.
+    assert pie.sub_for(*at(230), n, seg, 4) == 0 and pie.sub_for(*at(310), n, seg, 4) == 3
+    changes = []
+    t = pie.GestureTracker(changes.append)
+    t.start(n, origin=(0, 0), subs={seg: 4})
+    t.abs_move(-100, 0)                   # into the place
+    assert t.segment == seg
+    x, y = at(305)                        # out past the circle, beyond the place but on its arcs
+    t.abs_move(x, y)
+    assert t.segment == seg and t.path == [3]

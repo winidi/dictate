@@ -856,6 +856,8 @@ class AnswerWindow(QWidget):
         elif not self._text.strip():
             self.status.hide()
         self._update_buttons()
+        for ms in (120, 600):            # once the last layout and fonts have settled
+            QTimer.singleShot(ms, self._check_fit)
         if self.isActiveWindow() and not self.input.hasFocus():
             self.input.setFocus()        # ready for a follow-up
 
@@ -1266,10 +1268,12 @@ class AnswerWindow(QWidget):
         """Grow with the answer up to MAX_HEIGHT, then the view scrolls.
 
         The text is measured at the width the view really has, without a
-        scroll bar: the bar only appears once the window is at MAX_HEIGHT
-        (otherwise its 12 px make the text wrap more than measured and the
-        answer is cut). Run again on the next event-loop pass, when the
-        style sheet and the fonts have been applied."""
+        scroll bar. The bar may still appear whenever the text does not fit
+        (a measurement off by a line, fonts that changed): then the answer
+        can be scrolled to, instead of hiding below the edge with nothing to
+        show it is there. Run again on the next event-loop pass, when the
+        style sheet and the fonts have been applied, and after the answer
+        is complete (_check_fit)."""
         if self._sized:
             self._place()                # the user's size; the answer scrolls inside
             return
@@ -1285,10 +1289,25 @@ class AnswerWindow(QWidget):
             capped = h > top
             if capped:
                 self.view.setFixedHeight(max(want - (h - top), 24))
-            self.view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded if capped
-                                                 else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.resize(self.width(), min(self._wanted_height(), self._max_height()))
         self._place()
+
+    def _check_fit(self):
+        """After the answer: if any of it is still below the edge while the
+        window could be taller, it grows by what is missing; the newest line
+        is shown, and the window drawn anew (Windows sometimes keeps the old
+        picture of a translucent window that just grew)."""
+        if self.gone or not self.isVisible():
+            return
+        bar = self.view.verticalScrollBar()
+        if not self._sized and not self.view.isHidden() and bar.maximum() > 0 and self.height() < self._max_height():
+            self.view.setFixedHeight(self.view.height() + bar.maximum())
+            self.resize(self.width(), min(self._wanted_height(), self._max_height()))
+            self._place()
+        if self._stick:
+            self._move_bar(bar.maximum())
+        self.update()
 
     def _max_height(self):
         """MAX_HEIGHT, and with the question unfolded the lines it shows

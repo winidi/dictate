@@ -302,6 +302,13 @@ def grab_hwnd(hwnd):
         user32.ReleaseDC(None, screen_dc)
 
 
+def task_question(task: str, words: str) -> str:
+    """What an agent gets for a mode of the user's own: its instructions,
+    then the words as spoken. Without instructions, just the words."""
+    task = (task or "").strip()
+    return f"{task}\n\n{words}" if task else words
+
+
 def jpeg_of(image, max_side=1600, quality=80) -> bytes:
     """A window picture for the bot: at most max_side pixels on the long
     side (enough to read text, small enough to send fast), as JPEG.
@@ -335,7 +342,7 @@ class Bridge(QObject):
     history_changed = pyqtSignal()
     phone_done = pyqtSignal(object)         # phone_link.Result of the automatic start
     link_done = pyqtSignal(object)          # the workstation link at start: base address or an Exception
-    ask_bot = pyqtSignal(str, str, bool, str, str)   # question, thinking level ("" = setting), picture, "bot" / "claude", Claude's model ("" = setting)
+    ask_bot = pyqtSignal(str, str, bool, str, str, str)   # question, thinking level ("" = setting), picture, "bot" / "claude" / "pi", Claude's model ("" = setting), the mode's instructions ("" for Ask your bot)
     update_checked = pyqtSignal(object, str, bool)   # updater.Update or None, error, asked by the user
     update_done = pyqtSignal(object, str)   # restart command (list) or None, error
     store_request = pyqtSignal(str, object, object)   # store_consent.ASKED / STOPPED, cfg, /api/privacy
@@ -434,6 +441,8 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self._scroll(self._build_bot_page()), tr("Bot"))
         self.tabs.addTab(self._scroll(self._build_advanced_page()), tr("Advanced"))
 
+        self.tabs.currentChanged.connect(self._on_tab)
+        self._refresh_ask_wait()
         # A button on a page is as wide as its words, not as the page (theme: pills).
         for b in self.tabs.findChildren(QPushButton):
             b.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
@@ -467,31 +476,53 @@ class SettingsDialog(QDialog):
         TAB_POLISH: ("Written text (optional)",
                      "A language model turns the dictation into tidy text or an email. If one already runs "
                      "here (Ollama, LM Studio, llama-server …), choose \"A server that is already running\", "
-                     "enter its address and test it. Otherwise skip this step; you can add it later."),
+                     "enter its address and test it. Otherwise just go on with Next; you can add it later."),
         TAB_BOT: ("Your bot (optional)",
                   "If you run your own assistant (Hermes, Open WebUI, Ollama …), enter its address and "
-                  "test it: \"Ask your bot\" then appears in the circle. Otherwise skip this step."),
+                  "test it: \"Ask your bot\" then appears in the circle. Otherwise just go on with Next."),
         TAB_CIRCLE: ("All set",
                      "Hold the hotkey and speak; let go and the text appears where the cursor is. Move the "
                      "mouse while holding to pick a place of the circle. Everything here can be changed "
                      "later under Settings."),
     }
 
-    def start_guided(self):
+    # After the first dictation worked: the agent, written text, the circle.
+    EXTRA_STEP_TEXTS = {
+        TAB_BOT: ("Talk to your agent (optional)",
+                  "\"Ask your bot\" in the circle sends what you say, with the windows you double-click, to "
+                  "your own agent. Brepper has looked for agents on this computer: pick one with \"Use it\", "
+                  "or install Claude Code. Several at once is fine: the circle then lets you pick. "
+                  "Nothing to use? Just go on with Next."),
+        TAB_POLISH: ("Written text (optional)",
+                     "Email, English, short message and your own modes need a small language model. "
+                     "Brepper can download one (Gemma 4) or use the Ollama or LM Studio you already run. "
+                     "Without one, the text stays as spoken: just go on with Next."),
+        TAB_CIRCLE: ("Your circle",
+                     "Pick how many places the circle has (4, 6 or 8) and drag entries onto them. "
+                     "\"Ask your bot\" goes on the left by itself once an agent is set up. "
+                     "Everything here can be changed later under Settings > Circle."),
+    }
+
+    def start_guided(self, extras=False):
         """First start: the pages one after the other, with Back and Next,
         instead of tabs. Tests and downloads save as they do in Settings;
-        Finish saves the rest."""
-        self.guided_steps = [self.TAB_GENERAL, self.TAB_POLISH, self.TAB_BOT, self.TAB_CIRCLE]
+        Finish saves the rest. extras: only the agent, written text and the
+        circle, for after the first dictation worked."""
+        self._step_texts = self.EXTRA_STEP_TEXTS if extras else self.STEP_TEXTS
+        self.guided_steps = ([self.TAB_BOT, self.TAB_POLISH, self.TAB_CIRCLE] if extras else
+                             [self.TAB_GENERAL, self.TAB_POLISH, self.TAB_BOT, self.TAB_CIRCLE])
         self.setWindowTitle(tr("Brepper Dictate — Set up"))
         self.tabs.tabBar().hide()
         self.circle_intro.hide()        # the step says it already
+        if extras:
+            self.bot_intro.hide()
         self.step_title = QLabel()
         self.step_title.setStyleSheet(theme.heading_css(theme.TYPE["title"]))
         self.step_intro = self._note("", muted=False)
         self._layout.insertWidget(0, self.step_title)
         self._layout.insertWidget(1, self.step_intro)
         self.buttons.button(QDialogButtonBox.StandardButton.Save).hide()
-        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Later"))
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Set up later"))
         self.back_btn = self.buttons.addButton(tr("Back"), QDialogButtonBox.ButtonRole.ActionRole)
         self.next_btn = self.buttons.addButton(tr("Next"), QDialogButtonBox.ButtonRole.ActionRole)
         self.next_btn.setDefault(True)
@@ -503,19 +534,15 @@ class SettingsDialog(QDialog):
         self._step = max(0, min(step, len(self.guided_steps) - 1))
         tab = self.guided_steps[self._step]
         self.tabs.setCurrentIndex(tab)
-        title, intro = self.STEP_TEXTS[tab]
+        title, intro = getattr(self, "_step_texts", self.STEP_TEXTS)[tab]
         self.step_title.setText(tr("Step {n} of {total} · {title}", n=self._step + 1,
                                    total=len(self.guided_steps), title=tr(title)))
         self.step_intro.setText(tr(intro))
         self.back_btn.setEnabled(self._step > 0)
         last = self._step == len(self.guided_steps) - 1
-        optional = tab in (self.TAB_POLISH, self.TAB_BOT)
+        # Always "Next": optional steps say in their text that Next is fine
+        # with nothing entered ("Skip" next to "Set up later" was confusing).
         self.next_btn.setText(tr("Finish") if last else tr("Next"))
-        if optional and not last:
-            empty = (tab == self.TAB_BOT and not self.bot_url.text().strip()) or (
-                tab == self.TAB_POLISH and not self.pl_enabled.isChecked())
-            if empty:
-                self.next_btn.setText(tr("Skip"))
 
     def _next(self):
         if self._step == len(self.guided_steps) - 1:
@@ -524,7 +551,7 @@ class SettingsDialog(QDialog):
             if self.guided_steps[self._step + 1] == self.TAB_CIRCLE:
                 # The circle as it will be, with the bot entered one step before.
                 self.pl_ring.cfg = {**self.pl_ring.cfg, **self._bot_cfg()}
-                self.pl_ring.set_modes(self._modes_from_text(self.pl_modes_edit.toPlainText()))
+                self.pl_ring.set_modes(list(self._modes))
             self._go(self._step + 1)
 
     # ------------------------------------------------------------------ layout helpers
@@ -555,7 +582,7 @@ class SettingsDialog(QDialog):
 
     def _show(self, widget, on):
         """Show or hide a form row (field and label), whichever page it is on."""
-        for f in (self.form, self.adv_form, getattr(self, "pl_form", None)):
+        for f in (self.form, self.adv_form, getattr(self, "pl_form", None), getattr(self, "entry_form", None)):
             if f is not None and f.getWidgetPosition(widget)[0] >= 0:
                 f.setRowVisible(widget, on)
                 return
@@ -887,7 +914,7 @@ class SettingsDialog(QDialog):
     def _build_bot_page(self):
         page = QWidget()
         v = QVBoxLayout(page)
-        intro = self._note(tr(
+        self.bot_intro = intro = self._note(tr(
             "Optional: \"Ask your bot\" in the circle sends a spoken question, together with the "
             "program and window title you were in and any marked text, to your own assistant "
             "and shows the answer at the pointer. Any service with an OpenAI-compatible chat API "
@@ -896,6 +923,7 @@ class SettingsDialog(QDialog):
         v.addWidget(intro)
         f = QFormLayout()
         f.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        self._build_agent_finder(f)
         self._section(f, tr("Connection"))
         self.bot_url = QLineEdit(self.cfg.get("bot_url") or "")
         self.bot_url.setPlaceholderText("http://127.0.0.1:8642/v1")
@@ -914,6 +942,23 @@ class SettingsDialog(QDialog):
         self.bot_test_btn = QPushButton(tr("Test connection"))
         self.bot_test_btn.clicked.connect(self.on_test_bot)
         f.addRow("", self.bot_test_btn)
+        # The same model can write the text of the circle's modes too.
+        self.bot_for_polish = QCheckBox(tr("Also use this model for written text (Email, English, Verbatim …)"))
+        self.bot_for_polish.setToolTip(tr(
+            "The modes of the circle then go to the same server as \"Ask your bot\";\n"
+            "nothing has to be downloaded. Off: only \"Ask your bot\" uses it.\n"
+            "Hermes is an agent: written text through it is slower than through a plain model server."))
+        self._bot_polish_touched = False
+        self._bot_polish_linked = False
+        self.bot_for_polish.clicked.connect(self._bot_polish_clicked)
+        f.addRow(self.bot_for_polish)
+        self._sync_bot_polish()                  # as saved: shown, ticked only if it already is so
+        for w in (self.bot_url, self.bot_model, self.bot_key):
+            w.textChanged.connect(lambda _=None: self._sync_bot_polish(default=True))
+        # Written text set up on its own page: the box steps aside.
+        self.pl_enabled.toggled.connect(self._polish_switched)
+        self.pl_backend_box.currentIndexChanged.connect(lambda _=0: self._unlink_bot_polish())
+        self.pl_ext_url.textEdited.connect(lambda _="": self._unlink_bot_polish())
         self._section(f, tr("What the bot gets"))
         self.bot_context = QCheckBox(tr("Send the window with the question (program, title, browser address, marked text)"))
         self.bot_context.setChecked(bool(self.cfg.get("bot_send_context", True)))
@@ -937,14 +982,14 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Thinking:"), self.bot_reasoning)
         import claude_code
         self._section(f, tr("Claude Code on this computer"))
-        self.claude_enabled = QCheckBox(tr("\"Ask Claude\" in the circle: your own Claude Code, with your Claude login"))
+        self.claude_enabled = QCheckBox(tr("Claude Code in \"Ask your bot\": your own Claude Code, with your Claude login"))
         self.claude_enabled.setChecked(bool(self.cfg.get("claude_code_enabled")))
         self.claude_enabled.setEnabled(bool(claude_code.program()) or self.claude_enabled.isChecked())
         self.claude_enabled.setToolTip(tr(
             "A second bot next to the one above, for when you want it: Brepper starts the program\n"
             "claude on this computer for each question, with your own login (Pro, Max). It gets\n"
             "the same window context, web search, and the tools in {file}.\n"
-            "Place it in the circle under Circle.", file=str(claude_code.MCP_FILE)))
+            "It shows in \"Ask your bot\" in the circle.", file=str(claude_code.MCP_FILE)))
         f.addRow(self.claude_enabled)
         self.claude_own = QCheckBox(tr("Use my own Claude setup: my connectors (e.g. Gmail), skills and settings"))
         self.claude_own.setChecked(claude_code.own_setup(self.cfg))
@@ -968,19 +1013,15 @@ class SettingsDialog(QDialog):
             self.claude_forget_btn.setToolTip("\n".join(claude_code.tool_label(n) for n in allowed))
             self.claude_forget_btn.clicked.connect(self._forget_claude_tools)
             f.addRow(self.claude_forget_btn)
-        if not claude_code.program():
-            f.addRow(self._note(tr("Claude Code is not installed on this computer. Install it from "
-                                   "claude.com/claude-code, sign in once by typing claude in a terminal, "
-                                   "then open these settings again.")))
         import pi_agent
         self._section(f, tr("Pi on this computer"))
-        self.pi_enabled = QCheckBox(tr("\"Ask Pi\" in the circle: your own Pi (pi.dev), with the model you set up for it"))
+        self.pi_enabled = QCheckBox(tr("Pi in \"Ask your bot\": your own Pi (pi.dev), with the model you set up for it"))
         self.pi_enabled.setChecked(bool(self.cfg.get("pi_enabled")))
         self.pi_enabled.setEnabled(bool(pi_agent.program()) or self.pi_enabled.isChecked())
         self.pi_enabled.setToolTip(tr(
             "Brepper starts the program pi on this computer for each question, with the model\n"
             "you set up in Pi (a subscription, an API key or a model on this computer). It gets\n"
-            "the same window context. Place it in the circle under Circle."))
+            "the same window context. It shows in \"Ask your bot\" in the circle."))
         f.addRow(self.pi_enabled)
         self.pi_own = QCheckBox(tr("Use my own Pi setup: my extensions, skills and MCP servers"))
         self.pi_own.setChecked(pi_agent.own_setup(self.cfg))
@@ -1011,6 +1052,185 @@ class SettingsDialog(QDialog):
         v.addStretch()
         return page
 
+    # ------------------------------------------------------------------ agents found here
+    def _build_agent_finder(self, f):
+        """On top of the Bot page: what runs on this computer, one click to
+        use it; Claude Code with its install command when it is missing."""
+        import agent_finder
+        self._section(f, tr("On this computer"))
+        self.finder_status = self._note(tr("Looking for agents on this computer…"))
+        f.addRow(self.finder_status)
+        self.finder_box = QVBoxLayout()
+        self.finder_box.setContentsMargins(0, 0, 0, 0)
+        holder = QWidget()
+        holder.setLayout(self.finder_box)
+        f.addRow(holder)
+        # Claude Code missing: how to get it, right here.
+        self.claude_install_row = QWidget()
+        inst = QVBoxLayout(self.claude_install_row)
+        inst.setContentsMargins(0, 0, 0, 0)
+        inst.addWidget(self._note(tr(
+            "Claude Code is not installed yet. To use it, paste this into {shell}, then type claude there "
+            "once to sign in with your Claude account:", shell=agent_finder.claude_install_shell()), muted=False))
+        line = QHBoxLayout()
+        self.claude_install_cmd = QLineEdit(agent_finder.claude_install_command())
+        self.claude_install_cmd.setReadOnly(True)
+        line.addWidget(self.claude_install_cmd, 1)
+        copy = QPushButton(tr("Copy"))
+        copy.clicked.connect(lambda: (QApplication.clipboard().setText(self.claude_install_cmd.text()),
+                                      copy.setText(tr("Copied"))))
+        line.addWidget(copy)
+        inst.addLayout(line)
+        self.claude_install_row.hide()
+        f.addRow(self.claude_install_row)
+        again = QPushButton(tr("Look again"))
+        again.clicked.connect(self._find_agents)
+        f.addRow("", again)
+        # The look runs in a thread; the dialog picks its result up itself, so
+        # a thread that ends after the dialog closed touches nothing.
+        self._found = None
+        self._found_timer = QTimer(self)
+        self._found_timer.setInterval(100)
+        self._found_timer.timeout.connect(self._poll_agents)
+        QTimer.singleShot(0, self._find_agents)
+
+    def _find_agents(self):
+        import agent_finder
+        self.finder_status.setText(tr("Looking for agents on this computer…"))
+
+        box = {}
+        self._found = box
+
+        def work():
+            try:
+                box["found"] = agent_finder.scan()
+            except Exception:  # noqa: BLE001 — a failed look finds nothing
+                core.log.exception("looking for agents failed")
+                box["found"] = {"claude": "", "pi": "", "servers": []}
+        threading.Thread(target=work, name="find-agents", daemon=True).start()
+        self._found_timer.start()
+
+    def _poll_agents(self):
+        if self._found is not None and "found" in self._found:
+            self._found_timer.stop()
+            self._on_agents_found(self._found.pop("found"))
+
+    def _on_agents_found(self, found):
+        while self.finder_box.count():
+            item = self.finder_box.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        rows = 0
+        for name, there, box in (("Claude Code", found.get("claude"), self.claude_enabled),
+                                 ("Pi", found.get("pi"), self.pi_enabled)):
+            if not there:
+                continue
+            box.setEnabled(True)
+            rows += 1
+            self.finder_box.addWidget(self._found_row(
+                tr("{name} is installed.", name=name),
+                tr("Use it") if not box.isChecked() else "", lambda b=box: b.setChecked(True)))
+        for srv in found.get("servers") or []:
+            rows += 1
+            if not srv.get("ok"):
+                text = tr("{name} runs at {url}, but wants a key: enter it below.", name=srv["name"], url=srv["url"])
+            else:
+                text = tr("{name} runs at {url}.", name=srv["name"], url=srv["url"])
+            in_use = self.bot_url.text().strip().rstrip("/") == srv["url"]
+            self.finder_box.addWidget(self._found_row(
+                text, "" if in_use else tr("Use it"), lambda s=srv: self._use_server(s)))
+        self.claude_install_row.setVisible(not found.get("claude"))
+        self.finder_status.setText(tr("Found here:") if rows else tr(
+            "No agent found on this computer. Enter one below, or install Claude Code."))
+
+    def _found_row(self, text, button, action):
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.addWidget(self._note(text, muted=False), 1)
+        if button:
+            b = QPushButton(button)
+            b.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+            b.clicked.connect(lambda _=False: action())        # clicked passes "checked": not for action
+            b.clicked.connect(lambda _=False: (b.setText(tr("In use")), b.setEnabled(False)))
+            h.addWidget(b)
+        return row
+
+    def _use_server(self, srv):
+        """A server found here becomes the bot: address, its key (Hermes'
+        own), its model when it has just one."""
+        self.bot_url.setText(srv["url"])
+        if srv.get("key"):
+            self.bot_key.setText(srv["key"])
+        if srv.get("model") and not self.bot_model.text().strip():
+            self.bot_model.setText(srv["model"])
+
+    def _polish_is_bot(self) -> bool:
+        """Written text goes to the bot's server (or was linked to it here)."""
+        return self._bot_polish_linked or (
+            self.pl_enabled.isChecked() and self.pl_backend_box.currentData() == "external"
+            and self.pl_ext_url.text().strip().rstrip("/") == self.bot_url.text().strip().rstrip("/"))
+
+    def _sync_bot_polish(self, default=False):
+        """Offer the bot's model for written text while there is a bot and
+        written text has no model of its own. default (a new bot address
+        was entered): tick it, except for Hermes (an agent, slow for this),
+        until the user clicked the box."""
+        url = self.bot_url.text().strip()
+        own = self.pl_enabled.isChecked() and not self._polish_is_bot()
+        self.bot_for_polish.setVisible(bool(url) and not own)
+        if not url and self._bot_polish_linked:
+            self._apply_bot_polish(False)         # the bot is gone, and its written text with it
+        if not url or own:
+            self._bot_polish_linked = False
+            self.bot_for_polish.setChecked(False)
+            return
+        if self._polish_is_bot():
+            self._apply_bot_polish(True)          # model and key in step with the bot
+        elif default and not self._bot_polish_touched:
+            self._apply_bot_polish(not (":8642" in url or "hermes" in url.lower()))
+        else:
+            self.bot_for_polish.setChecked(False)
+
+    def _polish_switched(self, on):
+        if not on and self._bot_polish_linked:     # switched off on its own page: not back on
+            self._bot_polish_linked = False
+            self._bot_polish_touched = True
+        self._sync_bot_polish()
+
+    def _unlink_bot_polish(self):
+        """The user changed written text's model on its own page."""
+        if self._bot_polish_linked:
+            self._bot_polish_linked = False
+            self._bot_polish_touched = True
+        self._sync_bot_polish()
+
+    def _bot_polish_clicked(self, on):
+        self._bot_polish_touched = True
+        self._apply_bot_polish(on)
+
+    def _apply_bot_polish(self, on):
+        """Written text through the bot's server (on), or no longer (off)."""
+        was = self._polish_is_bot()
+        self._bot_polish_linked = on
+        self.bot_for_polish.setChecked(on)
+        if on:
+            self.pl_backend_box.blockSignals(True)
+            self.pl_backend_box.setCurrentIndex(self.pl_backend_box.findData("external"))
+            self.pl_backend_box.blockSignals(False)
+            for field, value in ((self.pl_ext_url, self.bot_url.text().strip()),
+                                 (self.pl_ext_model, self.bot_model.text().strip()),
+                                 (self.pl_ext_key, self.bot_key.text().strip())):
+                if field.text() != value:
+                    field.blockSignals(True)
+                    field.setText(value)
+                    field.blockSignals(False)
+        if on or was:
+            self.pl_enabled.blockSignals(True)     # no "download a model?" question: the source is known
+            self.pl_enabled.setChecked(on)
+            self.pl_enabled.blockSignals(False)
+        self._refresh_polish_status()
+
     @staticmethod
     def _thinking_box(choices, current, tip):
         box = QComboBox()
@@ -1019,6 +1239,140 @@ class SettingsDialog(QDialog):
         box.setCurrentIndex(max(box.findData(current), 0))
         box.setToolTip(tip)
         return box
+
+    # ------------------------------------------------------------------ one entry of the circle
+    _BUILTIN_INFO = {
+        pie.CLEAN_ID: "Tidies what you said into written text (punctuation, no filler words), with the "
+                      "written-text model.",
+        pie.ASK_ID: "Asks your agent: what you say, with the windows you double-click. The answer shows in a "
+                    "window at the pointer. Set up agents on the Bot page.",
+        pie.ASK_NOPIC_ID: "Asks your agent without a picture of the window: for \"put this on my list\" and "
+                          "the like.",
+    }
+
+    def _show_entry(self, entry_id):
+        """The entry clicked on the circle editor: what it does; for a mode
+        its name, instructions, where its words go and what comes back."""
+        self._entry = entry_id
+        self.entry_box.show()
+        self._refresh_place_note()
+        mode = self._mode_of(entry_id)
+        widgets = (self.entry_name, self.entry_instr, self.entry_target, self.entry_output, self.entry_delete)
+        if mode is None:
+            name = next((e["name"] for e in pie.catalog({**self.pl_ring.cfg}, self._modes) if e["id"] == entry_id), "")
+            self.entry_title.setText(name)
+            if entry_id.startswith("builtin:lang:"):
+                info = tr("Translates what you said into {language}, with the written-text model.", language=name)
+            else:
+                info = tr(self._BUILTIN_INFO.get(entry_id, "")) if self._BUILTIN_INFO.get(entry_id) else ""
+            self.entry_info.setText(info)
+            self.entry_info.show()
+            for w in widgets:
+                self._show(w, False)
+            return
+        self.entry_info.hide()
+        for w in widgets:
+            self._show(w, True)
+        self.entry_title.setText(mode["name"])
+        defaults = {m["instructions"] for m in pie.DEFAULT_MODES}
+        for w in (self.entry_name, self.entry_instr, self.entry_target, self.entry_output):
+            w.blockSignals(True)
+        self.entry_name.setText(mode["name"])
+        instr = mode.get("instructions", "")
+        self.entry_instr.setPlainText(tr(instr) if instr in defaults else instr)
+        self._fill_targets(mode.get("target") or "")
+        self.entry_output.setCurrentIndex(max(self.entry_output.findData(mode.get("output") or pie.OUT_WINDOW), 0))
+        for w in (self.entry_name, self.entry_instr, self.entry_target, self.entry_output):
+            w.blockSignals(False)
+        self._show(self.entry_output, bool(mode.get("target")))
+
+    def _refresh_place_note(self):
+        if hasattr(self, "entry_place_note"):
+            self._show(self.entry_place_note, bool(self._entry) and self._entry not in self.pl_ring.slots)
+
+    def _fill_targets(self, current):
+        """Where a mode's words can go: the written-text model, each agent,
+        or picked on the circle. An agent not set up yet says so."""
+        names = {b.split(":", 1)[1] for b, _, _ in pie.agents({**self.pl_ring.cfg, **self._bot_cfg()})}
+        self.entry_target.clear()
+        self.entry_target.addItem(tr("Written-text model"), "")
+        for key, label in (("bot", tr("Your bot (Hermes, Ollama …)")), ("claude", "Claude Code"), ("pi", "Pi")):
+            self.entry_target.addItem(label if key in names else tr("{agent} (not set up)", agent=label), key)
+        self.entry_target.addItem(tr("Choose on the circle, like \"Ask your bot\""), "choose")
+        self.entry_target.setCurrentIndex(max(self.entry_target.findData(current), 0))
+
+    def _mode_of(self, entry_id):
+        if not entry_id.startswith("mode:"):
+            return None
+        return next((m for m in self._modes if pie.mode_id(m["name"]) == entry_id), None)
+
+    def _entry_edited(self):
+        mode = self._mode_of(self._entry)
+        if mode is None:
+            return
+        back = {tr(m["instructions"]): m["instructions"] for m in pie.DEFAULT_MODES}
+        text = self.entry_instr.toPlainText().strip()
+        mode["instructions"] = back.get(text, text)
+        mode["target"] = self.entry_target.currentData() or ""
+        mode["output"] = self.entry_output.currentData() or pie.OUT_WINDOW
+        if not mode["target"]:
+            mode.pop("target", None)
+            mode.pop("output", None)
+        self._show(self.entry_output, bool(mode.get("target")))
+        self.pl_ring.set_modes(list(self._modes))
+
+    def _unique_name(self, name, mode=None):
+        taken = {m["name"] for m in self._modes if m is not mode}
+        base, n = name, 2
+        while name in taken:
+            name, n = f"{base} {n}", n + 1
+        return name
+
+    def _entry_renamed(self):
+        mode = self._mode_of(self._entry)
+        name = self.entry_name.text().strip()
+        if mode is None or not name or name == mode["name"]:
+            if mode is not None:
+                self.entry_name.setText(mode["name"])
+            return
+        old_id, name = self._entry, self._unique_name(name, mode)
+        mode["name"] = name
+        self.entry_name.setText(name)
+        self._entry = pie.mode_id(name)
+        self.pl_ring.rename(old_id, self._entry)
+        self.pl_ring.set_modes(list(self._modes))
+        self.entry_title.setText(name)
+
+    def _new_mode(self):
+        name = self._unique_name(tr("My entry"))
+        self._modes.append({"name": name, "instructions": ""})
+        self.pl_ring.set_modes(list(self._modes))
+        self.pl_ring.place(pie.mode_id(name))
+        self._show_entry(pie.mode_id(name))
+        self.pl_ring.selected = self._entry
+        self.pl_ring.update()
+        self.entry_name.setFocus()
+        self.entry_name.selectAll()
+
+    def _delete_mode(self):
+        mode = self._mode_of(self._entry)
+        if mode is None:
+            return
+        self._modes.remove(mode)
+        self.pl_ring.rename(self._entry, "")
+        self.pl_ring.set_modes(list(self._modes))
+        self._entry = ""
+        self.entry_box.hide()
+
+    def _refresh_ask_wait(self):
+        if hasattr(self, "ask_wait_row"):
+            self.ask_wait_row.setVisible(self.pl_ring.waiting_ask())
+
+    def _on_tab(self, index):
+        """Back on the circle: it shows the agents as the Bot page has them now."""
+        if index == self.TAB_CIRCLE and hasattr(self, "bot_url"):
+            self.pl_ring.cfg = {**self.pl_ring.cfg, **self._bot_cfg()}
+            self.pl_ring.set_modes(list(self._modes))
 
     def _bot_cfg(self):
         return {"bot_url": self.bot_url.text().strip(), "bot_key": self.bot_key.text().strip(),
@@ -1065,8 +1419,32 @@ class SettingsDialog(QDialog):
             "the circle shows only \"Ask your bot\", if a bot is set up."), muted=False)
         self.circle_off_note.setStyleSheet(f"color: {theme.WARN};")
         v.addWidget(self.circle_off_note)
+        count_row = QHBoxLayout()
+        count_row.addWidget(QLabel(tr("Places:")))
+        self.pie_count_box = QComboBox()
+        for n in pie.COUNTS:
+            self.pie_count_box.addItem(tr("{n} places", n=n), n)
+        self.pie_count_box.setCurrentIndex(max(self.pie_count_box.findData(pie.place_count(self.cfg)), 0))
+        count_row.addWidget(self.pie_count_box)
+        count_row.addStretch(1)
+        v.addLayout(count_row)
         self.pl_ring = pie.RingEditor(self.cfg)
+        self.pie_count_box.currentIndexChanged.connect(
+            lambda _: self.pl_ring.set_count(self.pie_count_box.currentData()))
         v.addWidget(self.pl_ring)
+        # "Ask your bot" placed, but no agent yet: say so, one click to the Bot page.
+        self.ask_wait_row = QWidget()
+        wait = QHBoxLayout(self.ask_wait_row)
+        wait.setContentsMargins(0, 0, 0, 0)
+        self.ask_wait_note = self._note(tr("\"Ask your bot\" shows in the circle once an agent is set up: "
+                                           "Hermes, Claude Code, Pi or any OpenAI-compatible server."), muted=False)
+        self.ask_wait_note.setStyleSheet(f"color: {theme.WARN};")
+        wait.addWidget(self.ask_wait_note, 1)
+        ask_setup = QPushButton(tr("Set up an agent"))
+        ask_setup.clicked.connect(lambda: self.tabs.setCurrentIndex(self.TAB_BOT))
+        wait.addWidget(ask_setup, 0, Qt.AlignmentFlag.AlignTop)
+        v.addWidget(self.ask_wait_row)
+        self.pl_ring.changed.connect(self._refresh_ask_wait)
         row = QHBoxLayout()
         row.addWidget(self._note(tr("Drag an entry onto a place of the circle. Drag it off the circle to empty the place.")), 1)
         ring_reset = QPushButton(tr("Reset the circle"))
@@ -1074,23 +1452,52 @@ class SettingsDialog(QDialog):
         row.addWidget(ring_reset, 0, Qt.AlignmentFlag.AlignTop)
         v.addLayout(row)
 
-        f = QFormLayout()
-        self._section(f, tr("Modes"))
-        f.addRow(self._note(tr("One per line, \"Name = instructions for the model\". New modes appear "
-                               "above as entries for the circle; empty = no modes.")))
-        v.addLayout(f)
-        self.pl_modes_edit = QPlainTextEdit(self._modes_to_text(self.cfg))
-        self.pl_modes_edit.setFixedHeight(150)
-        self.pl_modes_edit.setToolTip(tr(
-            "The first mode sits at 12 o'clock, the rest follow clockwise. No\n"
-            "movement = as spoken, on one line. Only the direction counts, the pointer\n"
-            "may leave the circle. Arrow keys pick the nearest segment; with a\n"
-            "modifier as hotkey prefer the mouse, since Ctrl+Arrow also reaches\n"
-            "the program you are typing into."
-        ))
-        v.addWidget(self.pl_modes_edit)
-        self.pl_modes_edit.textChanged.connect(
-            lambda: self.pl_ring.set_modes(self._modes_from_text(self.pl_modes_edit.toPlainText())))
+        # The entry clicked: what it does, and for a mode its name, its
+        # instructions, where its words go and what comes back.
+        self._modes = [dict(m) for m in pie.modes_for(self.cfg)]
+        self._entry = ""                        # id of the entry shown
+        add_row = QHBoxLayout()
+        add_row.addWidget(self._note(tr("Click an entry to see what it does. Your own entries can go "
+                                        "to the written-text model or to one of your agents.")), 1)
+        add_btn = QPushButton(tr("+ Own entry"))
+        add_btn.clicked.connect(self._new_mode)
+        add_row.addWidget(add_btn, 0, Qt.AlignmentFlag.AlignTop)
+        v.addLayout(add_row)
+        self.entry_box = QWidget()
+        self.entry_form = ef = QFormLayout(self.entry_box)
+        ef.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        ef.setContentsMargins(0, 0, 0, 0)
+        self.entry_title = self._section(ef, "")
+        self.entry_place_note = self._note(tr("Not on the circle yet: drag it onto a place above, or choose "
+                                              "more places."), muted=False)
+        self.entry_place_note.setStyleSheet(f"color: {theme.WARN};")
+        ef.addRow(self.entry_place_note)
+        self.entry_info = self._note("", muted=False)
+        ef.addRow(self.entry_info)
+        self.entry_name = QLineEdit()
+        self.entry_name.editingFinished.connect(self._entry_renamed)
+        ef.addRow(tr("Name:"), self.entry_name)
+        self.entry_instr = QPlainTextEdit()
+        self.entry_instr.setFixedHeight(110)
+        self.entry_instr.setPlaceholderText(tr("What should happen to your words? E.g. \"Rewrite this as a formal "
+                                               "letter.\" or \"Put this on my to-do list.\""))
+        self.entry_instr.textChanged.connect(self._entry_edited)
+        ef.addRow(tr("Instructions:"), self.entry_instr)
+        self.entry_target = QComboBox()
+        self.entry_target.currentIndexChanged.connect(lambda _: self._entry_edited())
+        ef.addRow(tr("Goes to:"), self.entry_target)
+        self.entry_output = QComboBox()
+        self.entry_output.addItem(tr("Answer window (Insert, follow-ups)"), pie.OUT_WINDOW)
+        self.entry_output.addItem(tr("Typed straight in where the cursor is"), pie.OUT_TYPE)
+        self.entry_output.currentIndexChanged.connect(lambda _: self._entry_edited())
+        ef.addRow(tr("Answer:"), self.entry_output)
+        self.entry_delete = QPushButton(tr("Remove this entry"))
+        self.entry_delete.clicked.connect(self._delete_mode)
+        ef.addRow("", self.entry_delete)
+        self.entry_box.hide()
+        v.addWidget(self.entry_box)
+        self.pl_ring.picked.connect(self._show_entry)
+        self.pl_ring.changed.connect(self._refresh_place_note)
         v.addStretch()
         return page
 
@@ -1248,13 +1655,14 @@ class SettingsDialog(QDialog):
                 default = instr
             elif m:
                 profiles.append({"match": m, "instructions": instr})
-        modes = self._modes_from_text(self.pl_modes_edit.toPlainText())
+        modes = list(self._modes)
         if self.cfg.get("polish_modes") is None and modes == pie.modes_for({}):
             modes = None        # still the examples: keep following them
         return {
             "ui_language":     self.lang_box.currentData(),
             "polish_modes":    modes,
             "pie_slots":       self.pl_ring.slot_ids(),
+            "pie_count":       self.pl_ring.count(),
             "polish_enabled":  self.pl_enabled.isChecked(),
             "polish_backend":  self.pl_backend_box.currentData(),
             "polish_external_url":   self.pl_ext_url.text().strip(),
@@ -1585,24 +1993,13 @@ class SettingsDialog(QDialog):
         }
 
 
-def _windows_taskbar_is_dark():
-    """Windows draws the tray on the taskbar, which follows the *system*
-    theme (dark by default). Read it so the icon stays visible."""
-    try:
-        import winreg
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER,
-            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-        ) as k:
-            return winreg.QueryValueEx(k, "SystemUsesLightTheme")[0] == 0
-    except Exception:
-        return True
-
-
 def make_tray_icon():
-    if core.IS_WINDOWS and _windows_taskbar_is_dark():
-        return make_mic_icon("#f0f0f0")
-    return make_mic_icon()
+    """The same mark as on the desktop and in the start menu, so Brepper is
+    found at once among the tray icons. macOS keeps the plain microphone:
+    its menu bar draws every icon in one colour."""
+    if sys.platform == "darwin":
+        return make_mic_icon()
+    return make_app_icon()
 
 
 def make_mic_icon(color="#2b2b2b", size=64):
@@ -2318,6 +2715,8 @@ class MainWindow(QMainWindow):
             self.a_talks.triggered.connect(lambda: self.open_history("conversations"))
             self.a_phone = QAction(tr("Connect devices"), self)
             self.a_phone.triggered.connect(lambda: self.open_phone())
+            self.a_setup = QAction(tr("Set up agent and circle…"), self)
+            self.a_setup.triggered.connect(lambda: self.open_settings(guided=True, extras=True))
             menu.addAction(a_show)
             menu.addAction(self.a_polish)
             menu.addSeparator()
@@ -2326,6 +2725,7 @@ class MainWindow(QMainWindow):
             menu.addAction(self.a_history)
             menu.addAction(self.a_talks)
             menu.addAction(self.a_phone)
+            menu.addAction(self.a_setup)
             menu.addSeparator()
             menu.addAction(self.a_update)
             menu.addAction(self.a_check_update)
@@ -2498,8 +2898,11 @@ class MainWindow(QMainWindow):
         "Set it up myself" opens the whole set-up as before."""
         import welcome
         dlg = welcome.WelcomeDialog(self.cfg, self._welcome_link, self._welcome_save, self)
-        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.choice == welcome.USE_ADVANCED:
-            self.open_settings(guided=True)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            if dlg.choice == welcome.USE_ADVANCED:
+                self.open_settings(guided=True)
+            elif dlg.more:
+                self.open_settings(guided=True, extras=True)
 
     def _welcome_link(self, code: str) -> bool:
         """Step 1 of the welcome with a code: "Use a workstation" connects it."""
@@ -2554,6 +2957,7 @@ class MainWindow(QMainWindow):
             self.a_history.setText(tr("History and statistics"))
             self.a_talks.setText(tr("Conversations with the bot"))
             self.a_phone.setText(tr("Connect devices"))
+            self.a_setup.setText(tr("Set up agent and circle…"))
             self.a_quit.setText(tr("Quit"))
         self.set_status("ready", tr("Ready"))
         self.update_info()
@@ -2655,10 +3059,10 @@ class MainWindow(QMainWindow):
             self.on_notify(tr("Phone access is not working right now. Open \"Connect devices\" to see why."),
                            "normal", 6000)
 
-    def open_settings(self, tab=0, guided=False):
+    def open_settings(self, tab=0, guided=False, extras=False):
         dlg = SettingsDialog(self.cfg, self)
         if guided:
-            dlg.start_guided()
+            dlg.start_guided(extras=extras)
         else:
             dlg.tabs.setCurrentIndex(tab)
         dlg.polish_source_ready.connect(self._on_polish_source_ready)
@@ -2801,7 +3205,34 @@ class MainWindow(QMainWindow):
                 self.recording_active = True
                 self._pie_start()
 
-    def on_ask_bot(self, question, reasoning="", picture=True, backend="bot", model=""):
+    def _make_client(self, backend, reasoning, model="", allow_once=()):
+        """The client that streams one turn from an agent: the bot service,
+        Claude Code or Pi. Claude without internet is refused at once."""
+        if backend == "claude":
+            import claude_code
+            if not claude_code.reachable():
+                raise RuntimeError(tr("No internet connection. Claude Code needs one; ask again once "
+                                      "you are online, or ask your local bot."))
+            return claude_code.ClaudeCodeClient(self.cfg, reasoning, model, allow_once)
+        if backend == "pi":
+            import pi_agent
+            return pi_agent.PiClient(self.cfg, reasoning, model)
+        return bot.BotClient(self.cfg.get("bot_url") or "", self.cfg.get("bot_key") or "",
+                             self.cfg.get("bot_model") or "", reasoning)
+
+    def _agent_text(self, backend, reasoning, model, task, raw) -> str:
+        """A mode typed straight in: the agent's whole answer to the mode's
+        instructions and the words, as text (its steps and cards are not typed).
+        Worker thread."""
+        info = self.context if self.cfg.get("bot_send_context", True) else None
+        client = self._make_client(backend, reasoning, model)
+        messages = bot.build_messages(task_question(task, raw), info)
+        text = "".join(p for p in client.stream(messages) if isinstance(p, str)).strip()
+        if not text:
+            raise RuntimeError(tr("empty answer"))
+        return text
+
+    def on_ask_bot(self, question, reasoning="", picture=True, backend="bot", model="", task=""):
         """Show the answer window at the pointer and stream the bot's answer
         into it. The context is the window read when the hotkey went down.
         Asked while an answer window had the focus, it is a follow-up there.
@@ -2853,7 +3284,7 @@ class MainWindow(QMainWindow):
         self.sources = []
         core.log.info("asks %s: marked text %d chars, picture %s, %d more windows", win.backend, marked,
                       "yes" if image is not None else "no", len(more))
-        self._ask(win, question, win.reasoning, context=context, image=image, more=more)
+        self._ask(win, question, win.reasoning, context=context, image=image, more=more, task=task)
 
     def _new_answer_window(self, backend="bot", reasoning="", model=""):
         win = answer.AnswerWindow()
@@ -2942,7 +3373,7 @@ class MainWindow(QMainWindow):
         win.pending_sources = []
         win.set_pending([])
 
-    def _ask(self, win, question, reasoning, follow_up=False, context=None, image=None, more=()):
+    def _ask(self, win, question, reasoning, follow_up=False, context=None, image=None, more=(), task=""):
         """Stream one turn into win. A follow-up sends the conversation so
         far (the window's context and picture stay in its first message),
         and the windows clicked for it (_keep_sources_for)."""
@@ -2968,19 +3399,15 @@ class MainWindow(QMainWindow):
                     info = s["info"] if self.cfg.get("bot_send_context", True) else wm.WMInfo()
                     extra.append((info, jpeg_of(s["image"]) if s.get("image") is not None else b""))
                 if not follow_up:
-                    win.messages = bot.build_messages(question, context, jpeg_of(image) if image is not None else b"",
-                                                      more=extra)
+                    win.messages = bot.build_messages(task_question(task, question), context,
+                                                      jpeg_of(image) if image is not None else b"", more=extra)
                 elif extra:
                     win.messages[-1] = bot.follow_up_message(question, extra)
-                if getattr(win, "backend", "bot") == "claude":
-                    import claude_code
-                    client = claude_code.ClaudeCodeClient(self.cfg, reasoning, getattr(win, "model", ""),
-                                                          getattr(win, "allow_once", ()))
-                elif getattr(win, "backend", "bot") == "pi":
-                    import pi_agent
-                    client = pi_agent.PiClient(self.cfg, reasoning, getattr(win, "model", ""))
-                else:
-                    client = bot.BotClient(url, key, model, reasoning)
+                client = self._make_client(getattr(win, "backend", "bot"), reasoning, getattr(win, "model", ""),
+                                           getattr(win, "allow_once", ()))
+                win.client = client      # closing the window ends the turn (_answer_done)
+                if win.gone:
+                    raise RuntimeError("closed")
                 previous = getattr(win, "response_id", "") if follow_up else ""
                 for piece in client.stream(list(win.messages), previous=previous):
                     if win.gone:
@@ -3073,6 +3500,14 @@ class MainWindow(QMainWindow):
     def _answer_done(self, win, closed=False, streamed=False):
         if closed and win in self._answers:
             self._answers.remove(win)
+        if closed and win.streaming:
+            # Closed while the answer was still coming (or never came, as
+            # without network): the turn ends now, in the background, so
+            # the window is gone at once and nothing waits for the timeout.
+            client = getattr(win, "client", None)
+            if client is not None and hasattr(client, "cancel"):
+                core.log.info("answer window closed while asking: the turn is stopped")
+                threading.Thread(target=client.cancel, name="ask-cancel", daemon=True).start()
         if streamed:
             win.streaming = False
         if win.gone and not win.streaming:
@@ -3439,16 +3874,18 @@ class MainWindow(QMainWindow):
         self._pie_reopened = reopen
         ring = pie.ring(self.cfg)
         if not self.cfg.get("polish_enabled"):
-            # Without written text the modes cannot work; a bot still can.
-            ring = [m if m and m["id"] in pie.ASK_IDS else None for m in ring]
+            # Without written text the modes cannot work; a bot, or a mode for an agent, still can.
+            ring = [m if m and (m["id"] in pie.ASK_IDS or pie.is_agent_mode(m)) else None for m in ring]
         if not any(ring):
+            # Nothing to pick: the circle still shows, as its centre alone, so
+            # the user sees that the key was taken and it is recording.
+            ring = []
             if not self.cfg.get("polish_enabled") and not self.cfg.get("circle_hint_shown"):
-                # A new install: the hotkey works, but nobody would learn of the circle.
+                # A new install: the hotkey works, but nobody would learn of the circle's places.
                 self.cfg["circle_hint_shown"] = True
                 core.save_config(self.cfg)
                 core.notify(tr("The circle with Email, Short message and translations needs written text: switch it "
                                "on in Settings > Written text. Until then the text arrives as spoken."), timeout_ms=10000)
-            return
         self._pie_modes = ring                      # None where a place is empty
         modes = [m or {"name": ""} for m in ring]
         overlay = pie.use_overlay()
@@ -3790,7 +4227,28 @@ class MainWindow(QMainWindow):
         if mode and mode.get("id") in pie.ASK_IDS:
             # A question, not a dictation: nothing is typed, the answer window takes over.
             backend, reasoning, model = pie.backend_of(mode)
-            self.bridge.ask_bot.emit(raw, reasoning, mode.get("picture", True), backend, model)
+            self.bridge.ask_bot.emit(raw, reasoning, mode.get("picture", True), backend, model, "")
+            return
+        if pie.is_agent_mode(mode):
+            # A mode of the user's own for an agent: its instructions go with the words.
+            backend, reasoning, model = pie.backend_of(mode)
+            task = mode.get("instructions", "")
+            if mode.get("output") != pie.OUT_TYPE:
+                self.bridge.ask_bot.emit(raw, reasoning, True, backend, model, task)
+                return
+            self.bridge.polishing.emit()
+            t1 = time.monotonic()
+            try:
+                text = self._agent_text(backend, reasoning, model, task, raw)
+                core.log.info("%s answered a mode in %.1fs: %d -> %d chars (%s)", backend, time.monotonic() - t1,
+                              len(raw), len(text), mode_name)
+            except Exception as e:
+                core.log.warning("mode for %s failed after %.1fs: %s", backend, time.monotonic() - t1, e)
+                core.notify(tr("Typed as spoken: {agent} did not answer ({err})", agent=backend,
+                               err=str(e)[:120]), urgency="normal", timeout_ms=5000)
+                text = raw
+            self.bridge.transcribed.emit(text, raw, mode_name)
+            self._remember(text, raw, secs, ctx, mode_name)
             return
         if not mode:
             # Centre (no mode chosen): exactly as spoken, on one line. A line
@@ -4171,6 +4629,43 @@ def install_qt_translation():
         core.log.debug("no Qt translation for %s", i18n.language())
 
 
+_QT_SEEN: dict = {}
+
+
+def _log_qt_message(kind, context, message):
+    """Qt's warnings into dictate.log: the installed program has no console,
+    so a window that stops drawing (Windows: "UpdateLayeredWindowIndirect
+    failed") would leave no trace. Each message at most five times."""
+    from PyQt6.QtCore import QtMsgType
+    if kind == QtMsgType.QtDebugMsg or kind == QtMsgType.QtInfoMsg:
+        return
+    text = str(message)
+    n = _QT_SEEN.get(text, 0) + 1
+    _QT_SEEN[text] = n
+    if n <= 5:
+        core.log.warning("Qt: %s%s", text, " (and again from now on, not logged)" if n == 5 else "")
+
+
+def log_problems():
+    """Errors that would only reach a console go into dictate.log as well:
+    Qt's warnings and exceptions in threads and in Qt's slots."""
+    from PyQt6.QtCore import qInstallMessageHandler
+    qInstallMessageHandler(_log_qt_message)
+    before_thread = threading.excepthook
+
+    def thread_error(args):
+        core.log.error("error in thread %s", getattr(args.thread, "name", "?"),
+                       exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+        before_thread(args)
+    threading.excepthook = thread_error
+    before = sys.excepthook
+
+    def error(kind, value, tb):
+        core.log.error("unhandled error", exc_info=(kind, value, tb))
+        before(kind, value, tb)
+    sys.excepthook = error
+
+
 def main():
     # Let Ctrl+C in the terminal actually kill us — Qt's C++ event loop
     # otherwise never yields to Python's SIGINT handler.
@@ -4202,6 +4697,7 @@ def main():
             QMessageBox.information(None, core.APP_NAME, tr("Brepper Dictate is already running."))
         sys.exit(0)
     core.setup_logging()
+    log_problems()
     core.log.info("started")
     has_tray = QSystemTrayIcon.isSystemTrayAvailable()
     app.setQuitOnLastWindowClosed(not has_tray)

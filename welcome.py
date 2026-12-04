@@ -70,6 +70,7 @@ class WelcomeDialog(QDialog):
         self.on_link = on_link
         self.on_save = on_save
         self.choice = ""
+        self.more = False          # the last page: set up agent and circle now
         self._loading = False
         self._sig = _Signals()
         self._sig.status.connect(self._on_status)
@@ -88,6 +89,7 @@ class WelcomeDialog(QDialog):
         self.pages.addWidget(self._page_way())
         self.pages.addWidget(self._page_key())
         self.pages.addWidget(self._page_try())
+        self.pages.addWidget(self._page_more())
 
         row = QHBoxLayout()
         self.later_btn = QPushButton(tr("Later"))
@@ -203,9 +205,30 @@ class WelcomeDialog(QDialog):
         v.addStretch(1)
         return page
 
+    def _page_more(self) -> QWidget:
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 8, 0, 8)
+        v.addWidget(self._note(tr("Dictating works. Brepper can do more while you hold the key:"), muted=False))
+        v.addWidget(self._note(tr("• Ask your own agent (Claude Code, Hermes, Pi, Ollama …) about the windows you "
+                                  "double-click.\n• Turn what you say into written text, an email or English.\n"
+                                  "• Choose what sits on the circle, up to eight places.")))
+        self.more_group = QButtonGroup(self)
+        self.r_more = QRadioButton(tr("Set up agent and circle now (about two minutes)"))
+        self.r_done = QRadioButton(tr("Not now: dictate as spoken"))
+        self.more_group.addButton(self.r_more)
+        self.more_group.addButton(self.r_done)
+        self.r_more.setChecked(True)
+        self.r_more.toggled.connect(lambda _: self._name_next())
+        v.addWidget(self.r_more)
+        v.addWidget(self.r_done)
+        v.addWidget(self._note(tr("Later any time: \"Set up agent and circle…\" in the tray menu.")))
+        v.addStretch(1)
+        return page
+
     # --- flow ------------------------------------------------------------------------
 
-    _TITLES = ("How should Brepper work?", "Which key?", "Try it")
+    _TITLES = ("How should Brepper work?", "Which key?", "Try it", "More, if you like")
 
     def _go(self, index: int):
         index = max(0, min(index, self.pages.count() - 1))
@@ -213,7 +236,7 @@ class WelcomeDialog(QDialog):
         self.title.setText(tr("Step {n} of {total} · {title}", n=index + 1, total=self.pages.count(),
                               title=tr(self._TITLES[index])))
         self.back_btn.setEnabled(index > 0)
-        self.next_btn.setText(tr("Finish") if index == self.pages.count() - 1 else tr("Next"))
+        self._name_next()
         if index == 2:
             self.try_hint.setText(tr("Click into the field, hold {key}, say a sentence and let go.",
                                      key=key_name(self.cfg.get("key") or core.DEFAULT_CONFIG["key"])) if self.cfg.get("mode") != "toggle"
@@ -221,6 +244,11 @@ class WelcomeDialog(QDialog):
                                           key=key_name(self.cfg.get("key") or core.DEFAULT_CONFIG["key"])))
             self.try_field.setFocus()
             self._show_readiness()
+
+    def _name_next(self):
+        index = self.pages.currentIndex()
+        last = index == self.pages.count() - 1
+        self.next_btn.setText(tr("Next") if not last or self.r_more.isChecked() else tr("Finish"))
 
     def _next(self):
         index = self.pages.currentIndex()
@@ -248,7 +276,8 @@ class WelcomeDialog(QDialog):
             if self.key_box.currentData():
                 values["key"] = self.key_box.currentData()
             self.on_save(values)
-        elif index == 2:
+        elif index == 3:
+            self.more = self.r_more.isChecked()
             self.accept()
             return
         self._go(index + 1)

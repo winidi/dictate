@@ -80,6 +80,10 @@ Windows must allow desktop apps to use the microphone: *Settings → Privacy & s
 
 Launch **Dictate** from the app menu (or `.venv/bin/python gui.py`). On first launch Settings open with the offline **Local** provider preselected: click *Download model* (one-time, about 640 MB) and you can dictate without a key or a network. Groq, OpenAI and the Dictate server are listed as *Optional* and take an API key or token instead. An existing configuration keeps its provider.
 
+Once the first dictation works, the last step of the welcome offers **Set up agent and circle now**: your agent (Brepper lists Claude Code, Pi and the chat servers it finds running on this computer, such as Hermes, Ollama or LM Studio; one click on *Use it* fills the connection, and a missing Claude Code comes with its install command), written text, and your circle. The same steps run again any time from the tray menu: **Set up agent and circle…**.
+
+**The circle** has 4, 6 or 8 places (Settings → Circle → *Places*). Drag entries onto them; the centre is always *Verbatim*. Click an entry to see what it does. **+ Own entry** makes one of your own: a name, instructions ("Rewrite this as a formal letter", "Put this on my to-do list") and where the words go: the written-text model, one of your agents (your bot, Claude Code, Pi), or *Choose on the circle*, which opens the same arcs as "Ask your bot". An entry for an agent shows its answer in the answer window (Insert, follow-ups) unless you set *Typed straight in where the cursor is*. The circle shows on every dictation, also with nothing set up besides speech recognition (then only its centre, with a red dot while it records).
+
 ## Usage
 
 Default hotkey is **Ctrl** (either one). Hold it, speak, release; pressing another key with it (a shortcut like Ctrl+C) cancels. The transcription is typed at the cursor.
@@ -140,7 +144,11 @@ The polished text is logged only as a character count, like everything else.
 
 ## Ask your bot (optional)
 
-With a bot set up in **Settings → Bot**, the circle offers **"Ask your bot"**: hold the hotkey, move onto it, ask your question, release. The answer appears in a window next to the pointer (Copy, Insert into the window you were in, Close). Moving further out opens an arc to pick how long the bot thinks: Off, Short, Normal, Thorough (default: the setting, Off).
+With an agent set up in **Settings → Bot** (a bot service such as Hermes or Ollama, your Claude Code, or your Pi), the circle offers **"Ask your bot"**: hold the hotkey, move onto it, ask your question, release. The answer appears in a window next to the pointer (Copy, Insert into the window you were in, Close). Moving further out opens arcs: with more than one agent the first picks which one (Local or Server, Claude, Pi), then Claude's model, then how long it thinks: Off, Short, Normal, Thorough (default: the setting). "Ask your bot" can be placed on the circle before an agent exists; the place stays empty until one is set up.
+
+With pictures on, "Ask your bot" sends the picture from its upper half and none from its lower half. On a circle of 6 or 8 places it takes two places instead: **Ask with picture** and **Ask without picture**.
+
+Closing an answer window while it waits stops the question. Claude Code needs the internet: without it the window says so at once instead of waiting.
 
 Each question opens its own window, headed with the program and window it was asked in ("Brave · Paid YouTube Collaboration — Proton Mail"); earlier answers stay open and can be dragged aside. Drafts the bot writes (an email, a message) get their own Copy and Insert. The field at the bottom takes a follow-up ("write that I can only start in September"): type it, or dictate while the window has the focus, and press Enter; "Ask your bot" in the circle sends it at once. The bot gets the whole conversation, so it changes the draft it wrote; Copy and Insert take the latest answer.
 

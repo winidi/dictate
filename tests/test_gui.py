@@ -306,7 +306,7 @@ def test_every_ui_string_has_a_german_translation():
     root = Path(gui.__file__).parent
     missing = []
     for name in ("gui.py", "core.py", "polish.py", "history.py", "pie.py", "bot.py", "answer.py", "updater.py",
-                 "claude_code.py", "person_bot.py", "store_consent.py", "phone_dialog.py"):
+                 "claude_code.py", "person_bot.py", "store_consent.py", "phone_dialog.py", "welcome.py"):
         for n in ast.walk(ast.parse((root / name).read_text(encoding="utf-8"))):
             if (isinstance(n, ast.Call) and getattr(n.func, "id", "") == "tr" and n.args
                     and isinstance(n.args[0], ast.Constant) and n.args[0].value not in i18n.DE):
@@ -730,13 +730,92 @@ def test_example_modes_show_in_the_interface_language_but_reach_the_model_as_tes
     import pie
     monkeypatch.setattr(i18n, "_lang", "de")
     dlg = gui.SettingsDialog(dict(core.DEFAULT_CONFIG))
-    shown = dlg.pl_modes_edit.toPlainText()
-    assert "Übersetze den Text in natürliches Englisch." in shown and "Translate the text" not in shown
+    dlg._show_entry(pie.mode_id("Englisch"))                 # a click on the entry
+    assert dlg.entry_instr.toPlainText() == "Übersetze den Text in natürliches Englisch."
     assert dlg.values()["polish_modes"] is None              # untouched: keeps following the examples
-    dlg.pl_modes_edit.setPlainText(shown + "\nPirat = Schreib wie ein Pirat.")
+    dlg._new_mode()
+    dlg.entry_name.setText("Pirat")
+    dlg._entry_renamed()
+    dlg.entry_instr.setPlainText("Schreib wie ein Pirat.")
     modes = dlg.values()["polish_modes"]
     assert modes[0] == {"name": "Englisch", "instructions": pie.DEFAULT_MODES[0]["instructions"]}
     assert modes[-1] == {"name": "Pirat", "instructions": "Schreib wie ein Pirat."}
+    assert pie.mode_id("Pirat") in dlg.values()["pie_slots"]  # placed on the first empty place
+
+
+def test_an_own_entry_goes_to_an_agent_and_can_be_removed(app, monkeypatch):
+    import pie
+    cfg = dict(core.DEFAULT_CONFIG, bot_url="http://127.0.0.1:8642/v1")
+    dlg = gui.SettingsDialog(cfg)
+    dlg._new_mode()
+    dlg.entry_name.setText("To-do")
+    dlg._entry_renamed()
+    dlg.entry_instr.setPlainText("Put this on my to-do list.")
+    assert dlg.entry_output.isHidden() or not dlg.entry_form.isRowVisible(dlg.entry_output)
+    dlg.entry_target.setCurrentIndex(dlg.entry_target.findData("bot"))
+    assert dlg.entry_form.isRowVisible(dlg.entry_output)
+    dlg.entry_output.setCurrentIndex(dlg.entry_output.findData(pie.OUT_TYPE))
+    todo = dlg.values()["polish_modes"][-1]
+    assert todo == {"name": "To-do", "instructions": "Put this on my to-do list.", "target": "bot",
+                    "output": pie.OUT_TYPE}
+    entry = next(e for e in pie.catalog({**cfg, "polish_modes": [todo]}) if e["name"] == "To-do")
+    assert entry["backend"] == "bot" and pie.is_agent_mode(entry) and not entry.get("setup")
+    # Claude not set up: the entry waits, its place stays empty while dictating.
+    waiting = next(e for e in pie.catalog({**cfg, "polish_modes": [dict(todo, target="claude")]}) if e["name"] == "To-do")
+    assert waiting.get("setup")
+    dlg._delete_mode()
+    assert all(m["name"] != "To-do" for m in dlg.values()["polish_modes"] or [])
+    assert pie.mode_id("To-do") not in (dlg.values()["pie_slots"] or [])
+
+
+def test_builtin_entries_say_what_they_do(app):
+    import pie
+    dlg = gui.SettingsDialog(dict(core.DEFAULT_CONFIG))
+    dlg._show_entry(pie.CLEAN_ID)
+    assert dlg.entry_info.text() and not dlg.entry_form.isRowVisible(dlg.entry_instr)
+    dlg._show_entry("builtin:lang:fr")
+    assert "French" in dlg.entry_info.text() or "Französisch" in dlg.entry_info.text()
+
+
+def test_a_mode_for_an_agent_opens_the_answer_window_with_its_instructions(window, app, monkeypatch):
+    import pie
+    sent = []
+
+    class FakeClient:
+        def __init__(self, *a, **kw):
+            pass
+
+        response_id = ""
+
+        def stream(self, messages, previous=""):
+            sent.append(messages)
+            yield "Erledigt."
+    monkeypatch.setattr(gui.bot, "BotClient", FakeClient)
+    monkeypatch.setattr(gui, "QCursor", types.SimpleNamespace(pos=lambda: gui.QPoint(300, 300)))
+    window.cfg.update(bot_url="http://x/v1")
+    window.on_ask_bot("Milch kaufen", backend="bot", task="Put this on my to-do list.")
+    win = window._answers[-1]
+    try:
+        assert wait_for(lambda: win.text() == "Erledigt.", app)
+        user = [m for m in sent[0] if m["role"] == "user"][0]
+        text = user["content"] if isinstance(user["content"], str) else user["content"][0]["text"]
+        assert text.startswith("Put this on my to-do list.") and "Milch kaufen" in text
+    finally:
+        win.close()
+
+
+def test_a_mode_for_an_agent_can_type_its_answer_in(window, app, monkeypatch):
+    class FakeClient:
+        def __init__(self, *a, **kw):
+            pass
+
+        def stream(self, messages, previous=""):
+            yield gui.bot.Progress("searching")
+            yield "Sehr geehrte Damen und Herren"
+    monkeypatch.setattr(gui.bot, "BotClient", FakeClient)
+    window.cfg.update(bot_url="http://x/v1")
+    assert window._agent_text("bot", "", "", "Formal.", "hallo") == "Sehr geehrte Damen und Herren"
+    assert gui.task_question("", "hallo") == "hallo"
 
 
 def test_first_start_walks_through_the_pages(app):
@@ -745,7 +824,7 @@ def test_first_start_walks_through_the_pages(app):
     assert dlg.tabs.tabBar().isHidden() and dlg.tabs.currentIndex() == dlg.TAB_GENERAL
     assert not dlg.back_btn.isEnabled()
     dlg.next_btn.click()
-    assert dlg.tabs.currentIndex() == dlg.TAB_POLISH and dlg.next_btn.text() == gui.tr("Skip")
+    assert dlg.tabs.currentIndex() == dlg.TAB_POLISH and dlg.next_btn.text() == gui.tr("Next")
     dlg.next_btn.click()
     assert dlg.tabs.currentIndex() == dlg.TAB_BOT
     dlg.bot_url.setText("http://127.0.0.1:8642/v1")
@@ -1979,3 +2058,213 @@ def test_star_failure_never_touches_the_dictation(window, app, monkeypatch):
         app.processEvents()
     assert not window.star_box.isVisibleTo(window)
     assert window.status_label.text() == gui.tr("Ready")
+
+
+def test_closing_an_answer_window_that_waits_stops_the_turn(window, app, monkeypatch):
+    """No network: the bot never answers. Closing the window takes effect at
+    once and ends the turn, instead of holding it until the timeout."""
+    stopped = threading.Event()
+    asked = threading.Event()
+
+    class HangingClient:
+        def __init__(self, *a, **kw):
+            pass
+
+        response_id = ""
+
+        def stream(self, messages, previous=""):
+            asked.set()
+            stopped.wait(10)            # like a request that gets no answer
+            raise RuntimeError("Stopped.")
+            yield ""
+
+        def cancel(self):
+            stopped.set()
+    monkeypatch.setattr(gui.bot, "BotClient", HangingClient)
+    monkeypatch.setattr(gui, "QCursor", types.SimpleNamespace(pos=lambda: gui.QPoint(300, 300)))
+    window.cfg.update(bot_url="http://x/v1")
+    window.on_ask_bot("Geht das ohne Netz?")
+    win = window._answers[-1]
+    assert asked.wait(2)
+    started = time.monotonic()
+    win.close()
+    assert time.monotonic() - started < 0.5
+    assert not win.isVisible() and window._answers == []
+    assert stopped.wait(2)                  # the turn was told to stop
+    assert wait_for(lambda: not win.streaming, app)
+
+
+def test_bot_client_cancel_closes_the_request(monkeypatch):
+    import bot
+
+    class Resp:
+        closed = False
+
+        def close(self):
+            Resp.closed = True
+    c = bot.BotClient("http://x/v1")
+    c._response = Resp()
+    c.cancel()
+    assert Resp.closed
+    with pytest.raises(RuntimeError):
+        c._post("/responses", {}, (1, 1))
+
+
+def test_claude_without_internet_says_so_at_once(window, app, monkeypatch):
+    import claude_code
+    started = []
+
+    class Never:
+        def __init__(self, *a, **kw):
+            started.append(1)
+    monkeypatch.setattr(claude_code, "reachable", lambda timeout=3.0: False)
+    monkeypatch.setattr(claude_code, "ClaudeCodeClient", Never)
+    monkeypatch.setattr(gui, "QCursor", types.SimpleNamespace(pos=lambda: gui.QPoint(300, 300)))
+    window.on_ask_bot("Hallo?", backend="claude")
+    win = window._answers[-1]
+    try:
+        assert wait_for(lambda: win._state == "error", app)
+        assert "internet" in win.status.text().lower() or "internet" in win.text().lower()
+        assert not started                    # Claude Code was never started
+    finally:
+        win.close()
+
+
+def test_the_circle_shows_its_centre_even_with_nothing_to_pick(window, app, monkeypatch):
+    """Only speech recognition, no written text, no agent: the key still shows
+    the circle (its centre), so the user sees it is recording."""
+    monkeypatch.setattr(gui.pie, "use_overlay", lambda: True)
+    monkeypatch.setattr(gui, "QCursor", types.SimpleNamespace(pos=lambda: gui.QPoint(400, 400),
+                                                              setPos=lambda *a: None))
+    window.cfg.update(polish_enabled=False, bot_url="", claude_code_enabled=False, pi_enabled=False,
+                      circle_hint_shown=True)
+    window._pie_start()
+    try:
+        assert window._pie is not None and window._pie.isVisible()
+        assert window._pie.modes == [] and window._pie_modes == []
+        assert gui.pie.ring_outer([], None) == gui.pie.DEAD_ZONE
+        window._pie.grab()                     # paints without places
+    finally:
+        assert window._pie_stop() is None      # as spoken
+
+
+def test_settings_say_when_ask_your_bot_waits_for_an_agent(app, monkeypatch):
+    cfg = dict(core.DEFAULT_CONFIG, pie_slots=["", "", "builtin:clean", "builtin:ask"])
+    dlg = gui.SettingsDialog(cfg)
+    try:
+        dlg.show()
+        assert not dlg.ask_wait_row.isHidden()
+        dlg.bot_url.setText("http://127.0.0.1:8642/v1")
+        dlg.tabs.setCurrentIndex(dlg.TAB_BOT)
+        dlg.tabs.setCurrentIndex(dlg.TAB_CIRCLE)
+        assert dlg.ask_wait_row.isHidden()
+    finally:
+        dlg.close()
+
+
+def test_the_bot_page_offers_what_runs_here(app, monkeypatch):
+    import agent_finder
+    monkeypatch.setattr(agent_finder, "scan", lambda timeout=1.0, home=None: {
+        "claude": "", "pi": "",
+        "servers": [{"name": "Hermes", "url": "http://127.0.0.1:8642/v1", "key": "hk", "model": "hermes-agent",
+                     "ok": True}]})
+    dlg = gui.SettingsDialog(dict(core.DEFAULT_CONFIG))
+    try:
+        assert wait_for(lambda: dlg.finder_box.count() == 1, app)
+        assert not dlg.claude_install_row.isHidden()            # Claude Code missing: its install command
+        use = [b for b in dlg.finder_box.itemAt(0).widget().findChildren(gui.QPushButton)][0]
+        use.click()
+        assert (dlg.bot_url.text(), dlg.bot_key.text(), dlg.bot_model.text()) == (
+            "http://127.0.0.1:8642/v1", "hk", "hermes-agent")
+    finally:
+        dlg.close()
+
+
+def test_agent_and_circle_steps_after_the_first_dictation(app):
+    dlg = gui.SettingsDialog(dict(core.DEFAULT_CONFIG))
+    try:
+        dlg.start_guided(extras=True)
+        assert dlg.guided_steps == [dlg.TAB_BOT, dlg.TAB_POLISH, dlg.TAB_CIRCLE]
+        assert dlg.tabs.currentIndex() == dlg.TAB_BOT and dlg.next_btn.text() == gui.tr("Next")
+        dlg.claude_enabled.setEnabled(True)
+        dlg.claude_enabled.setChecked(True)
+        dlg._go(0)
+        assert dlg.next_btn.text() == gui.tr("Next")           # always Next, never "Skip"
+        assert dlg.buttons.button(gui.QDialogButtonBox.StandardButton.Cancel).text() == gui.tr("Set up later")
+    finally:
+        dlg.close()
+
+
+def test_a_new_bot_also_writes_the_text_of_the_circle(app):
+    dlg = gui.SettingsDialog(dict(core.DEFAULT_CONFIG))
+    try:
+        assert dlg.bot_for_polish.isHidden()                    # no bot: nothing to offer
+        dlg.bot_url.setText("http://127.0.0.1:1234/v1")
+        dlg.bot_model.setText("qwen")
+        assert not dlg.bot_for_polish.isHidden() and dlg.bot_for_polish.isChecked()
+        pc = dlg._polish_cfg()
+        assert dlg.pl_enabled.isChecked() and pc["polish_backend"] == "external"
+        assert pc["polish_external_url"] == "http://127.0.0.1:1234/v1" and pc["polish_external_model"] == "qwen"
+        dlg.bot_for_polish.click()                              # only "Ask your bot" then
+        assert not dlg.bot_for_polish.isChecked() and not dlg.pl_enabled.isChecked()
+        dlg.bot_url.setText("http://127.0.0.1:11434/v1")         # the user's no stays
+        assert not dlg.bot_for_polish.isChecked() and not dlg.pl_enabled.isChecked()
+    finally:
+        dlg.close()
+
+
+def test_hermes_is_offered_for_written_text_but_not_ticked(app):
+    dlg = gui.SettingsDialog(dict(core.DEFAULT_CONFIG))
+    try:
+        dlg.bot_url.setText("http://127.0.0.1:8642/v1")
+        assert not dlg.bot_for_polish.isHidden() and not dlg.bot_for_polish.isChecked()
+        assert not dlg.pl_enabled.isChecked()
+    finally:
+        dlg.close()
+
+
+def test_written_text_with_its_own_model_hides_the_offer(app):
+    cfg = dict(core.DEFAULT_CONFIG, polish_enabled=True, polish_backend="builtin", bot_url="http://127.0.0.1:1234/v1")
+    dlg = gui.SettingsDialog(cfg)
+    try:
+        assert dlg.bot_for_polish.isHidden() and dlg._polish_cfg()["polish_backend"] == "builtin"
+    finally:
+        dlg.close()
+
+
+def test_saved_bot_without_written_text_is_asked_not_switched(app):
+    cfg = dict(core.DEFAULT_CONFIG, bot_url="http://127.0.0.1:1234/v1")
+    dlg = gui.SettingsDialog(cfg)
+    try:
+        assert not dlg.bot_for_polish.isHidden() and not dlg.bot_for_polish.isChecked()
+        assert not dlg.pl_enabled.isChecked()
+        dlg.bot_for_polish.click()
+        assert dlg.pl_enabled.isChecked() and dlg._polish_cfg()["polish_external_url"] == "http://127.0.0.1:1234/v1"
+        dlg.bot_url.setText("")                                 # bot gone: its written text too
+        assert dlg.bot_for_polish.isHidden() and not dlg.pl_enabled.isChecked()
+    finally:
+        dlg.close()
+
+
+def test_qt_warnings_and_thread_errors_reach_the_log(app, monkeypatch):
+    lines = []
+    monkeypatch.setattr(gui.core.log, "warning", lambda fmt, *a: lines.append(fmt % a))
+    monkeypatch.setattr(gui, "_QT_SEEN", {})
+    from PyQt6.QtCore import QtMsgType
+    for _ in range(8):
+        gui._log_qt_message(QtMsgType.QtWarningMsg, None, "UpdateLayeredWindowIndirect failed")
+    gui._log_qt_message(QtMsgType.QtDebugMsg, None, "chatter")
+    assert len(lines) == 5 and "not logged" in lines[-1] and all("chatter" not in x for x in lines)
+    errors = []
+    monkeypatch.setattr(gui.core.log, "error", lambda fmt, *a, **k: errors.append(fmt % a))
+    monkeypatch.setattr(gui.threading, "excepthook", lambda args: None)
+    monkeypatch.setattr(gui.sys, "excepthook", lambda *a: None)
+    from PyQt6.QtCore import qInstallMessageHandler
+    try:
+        gui.log_problems()
+        t = gui.threading.Thread(target=lambda: 1 / 0, name="ask-bot")
+        t.start()
+        t.join()
+        assert errors == ["error in thread ask-bot"]
+    finally:
+        qInstallMessageHandler(None)

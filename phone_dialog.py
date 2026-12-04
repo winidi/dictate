@@ -243,10 +243,14 @@ class PhoneDialog(QDialog):
         # test service. The last three are the built-in mode underneath.
         mode_box = QVBoxLayout()
         mode_box.setSpacing(4)
-        mode_box.addWidget(QLabel(tr("Connection:")))
+        # Asked as a question, so the four ways read as a choice and not as
+        # Tailscale being required: the first is only preselected.
+        ask = QLabel(tr("How should the phone reach this PC? Choose one:"))
+        ask.setStyleSheet("font-weight: 700;")
+        mode_box.addWidget(ask)
         self.mode_system = QRadioButton(tr("Tailscale app on this PC and the phone"))
         self.net_tailscale = QRadioButton(tr("Tailscale account, without the app (sign in once in the browser)"))
-        self.net_headscale = QRadioButton(tr("Own server (Headscale)"))
+        self.net_headscale = QRadioButton(tr("Own server (Headscale), for example your own VPS"))
         self.net_dictate = QRadioButton(tr("net.brepper.com: free test service, no account"))
         self._mode_group = QButtonGroup(self)
         for b in (self.mode_system, self.net_tailscale, self.net_headscale, self.net_dictate):
@@ -969,19 +973,13 @@ class PhoneDialog(QDialog):
             line.addWidget(lab, 1)
             steps.addLayout(line)
             self.instr.append(lab)
-        self.play_row = QWidget()
-        play = QHBoxLayout(self.play_row)
-        play.setContentsMargins(0, 0, 0, 0)
-        play.addSpacing(22)
-        self.play_qr = QLabel()
-        self.play_qr.setPixmap(qr_pixmap(ts.PLAY_STORE_URL, 96))
-        self.play_qr.setToolTip(ts.PLAY_STORE_URL)
-        play.addWidget(self.play_qr)
-        play_hint = QLabel(tr("Scan this with the phone's camera\nto open Tailscale in the Play Store."))
-        play_hint.setStyleSheet(theme.caption_css())
-        play.addWidget(play_hint)
-        play.addStretch()
+        # A store code under the line that names the app: the phone's camera
+        # opens the Play Store page. The first row follows line 1 (Tailscale
+        # with the app, Brepper Dictate without it), the second line 2.
+        self.play_row, self.play_qr, self.play_hint = self._play_code_row()
+        self.app_row, self.app_qr, self.app_hint = self._play_code_row()
         steps.insertWidget(1, self.play_row)
+        steps.insertWidget(3, self.app_row)
         steps.addStretch()
         row.addLayout(steps, 1)
         pv.addWidget(self.phone_row)
@@ -1045,17 +1043,44 @@ class PhoneDialog(QDialog):
         pv.addLayout(another)
         s3.body.insertWidget(1, self.phone_part)
 
+    @staticmethod
+    def _play_code_row():
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.addSpacing(22)
+        qr = QLabel()
+        h.addWidget(qr)
+        hint = QLabel()
+        hint.setStyleSheet(theme.caption_css())
+        h.addWidget(hint)
+        h.addStretch()
+        return row, qr, hint
+
+    @staticmethod
+    def _show_play_code(row, qr, hint, url, app):
+        """Show the Play Store code of an app under its line, or hide the row
+        while there is no link."""
+        if not url:
+            row.hide()
+            return
+        qr.setPixmap(qr_pixmap(url, 96))
+        qr.setToolTip(url)
+        hint.setText(tr("Scan this with the phone's camera\nto open {app} in the Play Store.", app=app))
+        row.show()
+
     def _update_account_line(self):
         if self.builtin:
             self._update_builtin_lines()
             return
-        self.play_row.show()
+        self._show_play_code(self.play_row, self.play_qr, self.play_hint, ts.PLAY_STORE_URL, "Tailscale")
+        self._show_play_code(self.app_row, self.app_qr, self.app_hint, phone_link.DICTATE_APP_URL, "Brepper Dictate")
         account = _esc((self._status.login_name or self._status.tailnet) if self._status else "") or "?"
         play = f"<a href='{ts.PLAY_STORE_URL}'>{tr('Play Store')}</a>"
         self.instr[0].setText(tr("Install the app <b>Tailscale</b> from the {play} and sign in with the "
                                  "<b>same account</b> as on this PC: <b>{account}</b>", play=play, account=account))
         if phone_link.DICTATE_APP_URL:
-            app = f"<a href='{phone_link.DICTATE_APP_URL}'>{tr('Download')}</a>"
+            app = f"<a href='{phone_link.DICTATE_APP_URL}'>{tr('Play Store')}</a>"
         else:
             app = "<i>" + tr("Link follows") + "</i>"
         self.instr[1].setText(tr("Install the <b>Brepper Dictate</b> app: {link}", link=app))
@@ -1064,9 +1089,10 @@ class PhoneDialog(QDialog):
 
     def _update_builtin_lines(self):
         """Built-in mode: no Tailscale app on the phone, the code says which network."""
-        self.play_row.hide()
+        self._show_play_code(self.play_row, self.play_qr, self.play_hint, phone_link.DICTATE_APP_URL, "Brepper Dictate")
+        self.app_row.hide()
         if phone_link.DICTATE_APP_URL:
-            app = f"<a href='{phone_link.DICTATE_APP_URL}'>{tr('Download')}</a>"
+            app = f"<a href='{phone_link.DICTATE_APP_URL}'>{tr('Play Store')}</a>"
         else:
             app = "<i>" + tr("Link follows") + "</i>"
         self.instr[0].setText(tr("Install the <b>Brepper Dictate</b> app: {link}", link=app))

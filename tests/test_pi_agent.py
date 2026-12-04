@@ -96,13 +96,14 @@ def test_pi_says_what_went_wrong(fake, monkeypatch):
     assert client.response_id == ""
 
 
-def test_ask_pi_is_in_the_circle_when_switched_on_and_installed(monkeypatch):
+def test_pi_is_a_piece_of_ask_your_bot_when_switched_on_and_installed(monkeypatch):
     monkeypatch.setattr(pi_agent, "program", lambda: "/usr/bin/pi")
     cfg = {"bot_url": "http://x/v1", "pi_enabled": True, "pie_slots": ["", "", pie.CLEAN_ID, pie.ASK_ID]}
-    assert pie.ASK_PI_ID in [c["id"] for c in pie.catalog(cfg)]
-    assert pie.ASK_PI_ID not in [c["id"] for c in pie.catalog(dict(cfg, pi_enabled=False))]
-    # Without a place of its own it is a piece of "Ask your bot"'s first arc.
+    assert pie.ASK_PI_ID not in [c["id"] for c in pie.catalog(cfg)]
     ask = pie.ring(cfg)[pie.LEFT]
     assert [c["id"] for c in ask["children"]] == [pie.BACKEND_BOT, pie.BACKEND_PI]
     assert pie.backend_of({"id": pie.ASK_ID, "choices": [pie.BACKEND_PI, "effort:high"]}) == ("pi", "high", "")
     assert pie.backend_of({"id": pie.ASK_PI_ID, "choice": "effort:none"}) == ("pi", "none", "")
+    # Pi alone: its arcs at once, and it is the one asked.
+    alone = next(c for c in pie.catalog({"pi_enabled": True}) if c["id"] == pie.ASK_ID)
+    assert alone["backend"] == "pi" and pie.backend_of(dict(alone, choice="effort:low")) == ("pi", "low", "")
